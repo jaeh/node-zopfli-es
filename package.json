@@ -43,7 +43,8 @@
   "devDependencies": {
     "@magic/format": "0.0.75",
     "@magic/test": "0.3.21",
-    "eslint": "10.6.0"
+    "eslint": "10.6.0",
+    "globals": "17.7.0"
   },
   "bin": {
     "zopfli": "bin/zopfli.js",

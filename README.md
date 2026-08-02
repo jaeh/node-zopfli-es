@@ -2,21 +2,6 @@
 
 ---
 
-## DEPRECATED!
-
-This library will only receive sporadic updates and new features are out of question.
-
-## ALTERNATIVES
-
-### NODEJS LEGACY (<12) (no module support)
-
-This is a fork of [node-zopfli](https://github.com/pierreinglebert/node-zopfli),
-created to fix some security issues which have since been resolved.
-
-Since node-zopfli is maintained again, switching back to it is advised.
-
----
-
 [![NPM version][npm-image]][npm-url]
 [![Linux Build Status][travis-image]][travis-url]
 [![Windows Build Status][appveyor-image]][appveyor-url]

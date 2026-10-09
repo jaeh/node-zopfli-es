@@ -7,13 +7,14 @@ namespace nodezopfli {
 
 using namespace Napi;
 
-inline void ParseArgs(const Napi::CallbackInfo& info, ZopfliFormat& format, ZopfliOptions& zopfli_options) {
+inline bool ParseArgs(const Napi::CallbackInfo& info, ZopfliFormat& format, ZopfliOptions& zopfli_options) {
   const Napi::Env env = info.Env();
   ZopfliInitOptions(&zopfli_options);
   format = ZOPFLI_FORMAT_GZIP;
 
   if(info.Length() < 1 || !info[0].IsBuffer()) {
     Napi::TypeError::New(env, "First argument must be a buffer").ThrowAsJavaScriptException();
+    return false;
   }
 
   if(info.Length() >= 2 && info[1].IsString()) {
@@ -26,10 +27,12 @@ inline void ParseArgs(const Napi::CallbackInfo& info, ZopfliFormat& format, Zopf
       format = ZOPFLI_FORMAT_DEFLATE;
     } else {
       Napi::TypeError::New(env, "Invalid Zopfli format").ThrowAsJavaScriptException();
+    return false;
 
     }
   } else {
     Napi::TypeError::New(env, "Second argument must be a string").ThrowAsJavaScriptException();
+    return false;
 
   }
 
@@ -43,13 +46,19 @@ inline void ParseArgs(const Napi::CallbackInfo& info, ZopfliFormat& format, Zopf
       // Whether to print output
       option_name = Napi::String::New(env, "verbose");
       if (options.Has(option_name)) {
-        zopfli_options.verbose = options.Get(option_name).As<Napi::Boolean>().Value();
+        Napi::Value option_value = options.Get(option_name);
+        if (env.IsExceptionPending()) return false;
+        zopfli_options.verbose = option_value.As<Napi::Boolean>().Value();
+        if (env.IsExceptionPending()) return false;
       }
 
       // Whether to print more detailed output
       option_name = Napi::String::New(env, "verbose_more");
       if (options.Has(option_name)) {
-        zopfli_options.verbose_more = options.Get(option_name).As<Napi::Boolean>().Value();
+        Napi::Value option_value = options.Get(option_name);
+        if (env.IsExceptionPending()) return false;
+        zopfli_options.verbose_more = option_value.As<Napi::Boolean>().Value();
+        if (env.IsExceptionPending()) return false;
       }
 
       /*
@@ -59,7 +68,10 @@ inline void ParseArgs(const Napi::CallbackInfo& info, ZopfliFormat& format, Zopf
       */
       option_name = Napi::String::New(env, "numiterations");
       if (options.Has(option_name)) {
-        zopfli_options.numiterations = options.Get(option_name).As<Napi::Number>().Int32Value();
+        Napi::Value option_value = options.Get(option_name);
+        if (env.IsExceptionPending()) return false;
+        zopfli_options.numiterations = option_value.As<Napi::Number>().Int32Value();
+        if (env.IsExceptionPending()) return false;
       }
 
       /*
@@ -70,7 +82,10 @@ inline void ParseArgs(const Napi::CallbackInfo& info, ZopfliFormat& format, Zopf
       */
       option_name = Napi::String::New(env, "blocksplitting");
       if (options.Has(option_name)) {
-        zopfli_options.blocksplitting = options.Get(option_name).As<Napi::Boolean>().Value();
+        Napi::Value option_value = options.Get(option_name);
+        if (env.IsExceptionPending()) return false;
+        zopfli_options.blocksplitting = option_value.As<Napi::Boolean>().Value();
+        if (env.IsExceptionPending()) return false;
       }
 
       /*
@@ -81,7 +96,10 @@ inline void ParseArgs(const Napi::CallbackInfo& info, ZopfliFormat& format, Zopf
       */
       option_name = Napi::String::New(env, "blocksplittinglast");
       if (options.Has(option_name)) {
-        zopfli_options.blocksplittinglast = options.Get(option_name).As<Napi::Boolean>().Value();
+        Napi::Value option_value = options.Get(option_name);
+        if (env.IsExceptionPending()) return false;
+        zopfli_options.blocksplittinglast = option_value.As<Napi::Boolean>().Value();
+        if (env.IsExceptionPending()) return false;
       }
 
       /*
@@ -90,13 +108,18 @@ inline void ParseArgs(const Napi::CallbackInfo& info, ZopfliFormat& format, Zopf
       */
       option_name = Napi::String::New(env, "blocksplittingmax");
       if (options.Has(option_name)) {
-        zopfli_options.blocksplittingmax = options.Get(option_name).As<Napi::Number>().Uint32Value();
+        Napi::Value option_value = options.Get(option_name);
+        if (env.IsExceptionPending()) return false;
+        zopfli_options.blocksplittingmax = option_value.As<Napi::Number>().Uint32Value();
+        if (env.IsExceptionPending()) return false;
       }
     }
   } else {
     Napi::TypeError::New(env, "Third argument must be an object").ThrowAsJavaScriptException();
+    return false;
 
   }
+  return true;
 }
 
 
@@ -154,9 +177,9 @@ Napi::Value CompressBinding::Async(const Napi::CallbackInfo& info) {
   ZopfliOptions zopfli_options;
   if(info.Length() == 0 || (info.Length() >= 1 && !info[info.Length()-1].IsFunction())) {
     Napi::TypeError::New(env, "Last argument must be a callback function").ThrowAsJavaScriptException();
-
+    return env.Undefined();
   }
-  ParseArgs(info, format, zopfli_options);
+  if(!ParseArgs(info, format, zopfli_options)) return env.Undefined();
 
   Napi::Function callback = info[info.Length() - 1].As<Napi::Function>();
   CompressWorker* worker = new CompressWorker(callback, format, zopfli_options, info[0].ToObject());
@@ -166,9 +189,10 @@ Napi::Value CompressBinding::Async(const Napi::CallbackInfo& info) {
 }
 
 Napi::Value CompressBinding::Sync(const Napi::CallbackInfo& info) {
+  const Napi::Env env = info.Env();
   ZopfliFormat format;
   ZopfliOptions zopfli_options;
-  ParseArgs(info, format, zopfli_options);
+  if(!ParseArgs(info, format, zopfli_options)) return env.Null();
   Napi::Buffer<unsigned char> inbuffer = info[0].ToObject().As<Napi::Buffer<unsigned char>>();
   size_t inbuffersize = inbuffer.Length();
   const unsigned char * inbufferdata = inbuffer.Data();
@@ -202,17 +226,17 @@ unsigned updateAdler32(unsigned int adler, const unsigned char* data, size_t siz
 
 Napi::Value Adler32(const Napi::CallbackInfo& info) {
   const Napi::Env env = info.Env();
-  if(info.Length() >= 1 && !info[0].IsNumber()) {
+  if(info.Length() < 1 || !info[0].IsNumber()) {
     Napi::TypeError::New(env, "adler must be an unsigned integer").ThrowAsJavaScriptException();
     return env.Null();
   }
 
-  unsigned int adler = info[0].As<Napi::Number>().Uint32Value();
-
-  if(info.Length() < 1 || !info[1].IsBuffer()) {
+  if(info.Length() < 2 || !info[1].IsBuffer()) {
     Napi::TypeError::New(env, "data must be a buffer").ThrowAsJavaScriptException();
     return env.Null();
   }
+
+  unsigned int adler = info[0].As<Napi::Number>().Uint32Value();
   Napi::Buffer<unsigned char> inbuffer = info[1].As<Napi::Buffer<unsigned char>>();
   size_t inbuffersize = inbuffer.Length();
   const unsigned char * data = inbuffer.Data();

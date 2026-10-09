@@ -60,7 +60,7 @@
   "scripts": {
     "start": "npm test",
     "lint": "eslint .",
-    "test-cov": "t",
+    "test-cov": "t -i lib -i bin",
     "test": "t -p",
     "format": "f -w -e zopfli",
     "format:check": "f -e zopfli",

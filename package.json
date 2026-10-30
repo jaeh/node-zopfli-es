@@ -36,14 +36,14 @@
     "node": ">=8.11.2"
   },
   "dependencies": {
-    "commander": "15.0.0",
+    "@magic/cli": "0.0.55",
     "node-addon-api": "8.9.2",
     "node-gyp": "13.1.0"
   },
   "devDependencies": {
     "@magic/format": "0.0.75",
-    "@magic/test": "0.3.41",
-    "eslint": "10.12.0",
+    "@magic/test": "0.3.50",
+    "eslint": "10.13.0",
     "globals": "17.13.0"
   },
   "bin": {

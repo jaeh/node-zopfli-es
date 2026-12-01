@@ -3,11 +3,14 @@
 #include "zopfli-binding.h"
 #include "png/zopflipng.h"
 
+#include <cerrno>
 #include <cstdio>
+#include <cstdlib>
 #include <sstream>
 #include <string>
 
 #ifndef _WIN32
+#include <pthread.h>
 #include <unistd.h>
 #endif
 
@@ -33,14 +36,22 @@ static void RewriteVerboseSummary(const std::string& captured) {
       label[0] = '\0';
       if (sscanf(line.c_str(), "Original Size: %llu, %63[^:]: %llu",
                  &in_size, label, &out_size) == 3) {
-        double pct = (in_size == 0)
-                        ? 0.0
-                        : 100.0 * ((double)in_size - (double)out_size) / ((double)in_size);
+        double pct;
+        bool added;
+        if (in_size == 0) {
+          // Percentage is undefined for empty input; report 0% and flag the
+          // container overhead as added bytes when the output is non-empty.
+          pct = 0.0;
+          added = out_size > 0;
+        } else {
+          pct = 100.0 * ((double)in_size - (double)out_size) / ((double)in_size);
+          added = out_size > in_size;
+        }
         char fixed[512];
         int written = snprintf(fixed, sizeof(fixed),
                                "Original Size: %llu, %s: %llu, Compression: %.6f%% %s",
                                in_size, label, out_size, pct < 0 ? -pct : pct,
-                               pct < 0 ? "Added" : "Removed");
+                               added ? "Added" : "Removed");
         if (written >= 0) line = fixed;
       }
     }
@@ -54,8 +65,10 @@ static void RewriteVerboseSummary(const std::string& captured) {
 }
 
 // ZopfliCompress wrapper that fixes the verbose summary lines described above.
-// NOTE: the fd-level stderr redirection is process-wide, so concurrent verbose
-// compressions may interleave with each other and with other stderr writers.
+// The fd-level stderr redirection is process-wide: concurrent verbose
+// compressions could steal each other's pipe write ends and deadlock the read
+// loop, so the whole capture window is serialized with a mutex (verbose is a
+// debug mode; serializing it is acceptable).
 static void ZopfliCompressFixedVerbose(ZopfliOptions* options, ZopfliFormat format,
                                        const unsigned char* in, size_t insize,
                                        unsigned char** out, size_t* outsize) {
@@ -66,35 +79,52 @@ static void ZopfliCompressFixedVerbose(ZopfliOptions* options, ZopfliFormat form
     ZopfliCompress(options, format, in, insize, out, outsize);
     return;
   }
+  static pthread_mutex_t verbose_lock = PTHREAD_MUTEX_INITIALIZER;
+  pthread_mutex_lock(&verbose_lock);
   int pipefd[2];
-  if (pipe(pipefd) != 0) {
-    ZopfliCompress(options, format, in, insize, out, outsize);
-    return;
-  }
-  int saved_stderr = dup(2);
-  if (saved_stderr < 0) {
-    close(pipefd[0]);
-    close(pipefd[1]);
-    ZopfliCompress(options, format, in, insize, out, outsize);
-    return;
-  }
-  fflush(stderr);
-  dup2(pipefd[1], 2);
-  close(pipefd[1]);
+  if (pipe(pipefd) == 0) {
+    int saved_stderr = dup(2);
+    if (saved_stderr >= 0) {
+      fflush(stderr);
+      dup2(pipefd[1], 2);
+      close(pipefd[1]);
 
-  ZopfliCompress(options, format, in, insize, out, outsize);
+      ZopfliCompress(options, format, in, insize, out, outsize);
 
-  dup2(saved_stderr, 2);
-  close(saved_stderr);
-  std::string captured;
-  char buffer[4096];
-  ssize_t n;
-  while ((n = read(pipefd[0], buffer, sizeof(buffer))) > 0) {
-    captured.append(buffer, static_cast<size_t>(n));
+      dup2(saved_stderr, 2);
+      close(saved_stderr);
+      std::string captured;
+      char buffer[4096];
+      ssize_t n;
+      for (;;) {
+        n = read(pipefd[0], buffer, sizeof(buffer));
+        if (n > 0) {
+          captured.append(buffer, static_cast<size_t>(n));
+          continue;
+        }
+        if (n < 0 && errno == EINTR) continue;
+        break;
+      }
+      close(pipefd[0]);
+      RewriteVerboseSummary(captured);
+    } else {
+      close(pipefd[0]);
+      close(pipefd[1]);
+      ZopfliCompress(options, format, in, insize, out, outsize);
+    }
+  } else {
+    ZopfliCompress(options, format, in, insize, out, outsize);
   }
-  close(pipefd[0]);
-  RewriteVerboseSummary(captured);
+  pthread_mutex_unlock(&verbose_lock);
 #endif
+}
+
+// ZopfliCompress allocates the output buffer with malloc and hands us
+// ownership. Napi::Buffer::New(env, data, length) wraps that pointer as an
+// external buffer without a finalizer, so register one to free it when the
+// JS side is done with it.
+static void FreeCompressResult(napi_env /*env*/, unsigned char* data) {
+  free(data);
 }
 
 inline bool ParseArgs(const Napi::CallbackInfo& info, ZopfliFormat& format, ZopfliOptions& zopfli_options) {
@@ -131,7 +161,6 @@ inline bool ParseArgs(const Napi::CallbackInfo& info, ZopfliFormat& format, Zopf
 
     if (!options.IsEmpty()) {
       Napi::String option_name;
-      Napi::Value fieldValue;
 
       // Whether to print output
       option_name = Napi::String::New(env, "verbose");
@@ -209,21 +238,24 @@ inline bool ParseArgs(const Napi::CallbackInfo& info, ZopfliFormat& format, Zopf
     return false;
 
   }
+  // Zopfli produces silently corrupt output when numiterations is 0 or
+  // negative (the LZ77 store is never populated), so clamp it to at least 1.
+  if (zopfli_options.numiterations < 1) {
+    zopfli_options.numiterations = 1;
+  }
   return true;
 }
 
 
-// Base
-// PROTECTED
+// Async compression worker.
 class CompressWorker : public Napi::AsyncWorker {
  public:
   CompressWorker(const Napi::Function callback, ZopfliFormat& format, ZopfliOptions& zopfli_options, Napi::Object buffer)
   : Napi::AsyncWorker(callback), format(format), zopfli_options(zopfli_options) {
     Napi::HandleScope scope(Env());
-    // Handle<Object> object = args[0]->ToObject();
     size_t length = buffer.As<Napi::Buffer<unsigned char>>().Length();
-    const unsigned char *data = buffer.As<Napi::Buffer<unsigned char>>().Data();
-    input = std::string((char*) data, length);
+    const unsigned char* data = buffer.As<Napi::Buffer<unsigned char>>().Data();
+    input.assign(reinterpret_cast<const char*>(data), length);
     resultdata = 0;
     resultsize = 0;
   }
@@ -234,9 +266,8 @@ class CompressWorker : public Napi::AsyncWorker {
   // here, so everything we need for input and output
   // should go on `this`.
   void Execute() override {
-    std::string* input = &this->input;
-    ZopfliCompressFixedVerbose(&zopfli_options, format, (const unsigned char*)input->data(),
-                               input->length(), (unsigned char**)&resultdata, &resultsize);
+    ZopfliCompressFixedVerbose(&zopfli_options, format, (const unsigned char*)input.data(),
+                               input.size(), (unsigned char**)&resultdata, &resultsize);
   }
 
   // Executed when the async work is complete
@@ -244,12 +275,13 @@ class CompressWorker : public Napi::AsyncWorker {
   // so it is safe to use V8 again
   void OnOK() override {
     Napi::HandleScope scope(Env());
-    Callback().MakeCallback(
-      Receiver().Value(),
-      {
-        Env().Null(),
-        Napi::Buffer<unsigned char>::New(Env(), (unsigned char*)resultdata, resultsize)
-      });
+    // resultdata is owned by the allocation ZopfliCompress made; the buffer
+    // finalizer frees it once the JS side no longer references it.
+    Napi::Buffer<unsigned char> result =
+        Napi::Buffer<unsigned char>::New(Env(), (unsigned char*)resultdata, resultsize,
+                                         FreeCompressResult);
+    resultdata = 0;
+    Callback().MakeCallback(Receiver().Value(), {Env().Null(), result});
   }
 
  private:
@@ -286,59 +318,22 @@ Napi::Value CompressBinding::Sync(const Napi::CallbackInfo& info) {
   if(!ParseArgs(info, format, zopfli_options)) return env.Null();
   Napi::Buffer<unsigned char> inbuffer = info[0].ToObject().As<Napi::Buffer<unsigned char>>();
   size_t inbuffersize = inbuffer.Length();
-  const unsigned char * inbufferdata = inbuffer.Data();
+  const unsigned char* inbufferdata = inbuffer.Data();
   unsigned char* out = 0;
   size_t outsize = 0;
   ZopfliCompressFixedVerbose(&zopfli_options, format,
                              inbufferdata, inbuffersize,
                              &out, &outsize);
-  return Napi::Buffer<unsigned char>::New(info.Env(), out, outsize);
-}
-
-unsigned updateAdler32(unsigned int adler, const unsigned char* data, size_t size)
-{
-  unsigned sums_overflow = 5550;
-  unsigned s1 = adler;
-  unsigned s2 = 1 >> 16;
-
-  while (size > 0) {
-    size_t amount = size > sums_overflow ? sums_overflow : size;
-    size -= amount;
-    while (amount > 0) {
-      s1 += (*data++);
-      s2 += s1;
-      amount--;
-    }
-    s1 %= 65521;
-    s2 %= 65521;
-  }
-  return (s2 << 16) | s1;
-}
-
-Napi::Value Adler32(const Napi::CallbackInfo& info) {
-  const Napi::Env env = info.Env();
-  if(info.Length() < 1 || !info[0].IsNumber()) {
-    Napi::TypeError::New(env, "adler must be an unsigned integer").ThrowAsJavaScriptException();
-    return env.Null();
-  }
-
-  if(info.Length() < 2 || !info[1].IsBuffer()) {
-    Napi::TypeError::New(env, "data must be a buffer").ThrowAsJavaScriptException();
-    return env.Null();
-  }
-
-  unsigned int adler = info[0].As<Napi::Number>().Uint32Value();
-  Napi::Buffer<unsigned char> inbuffer = info[1].As<Napi::Buffer<unsigned char>>();
-  size_t inbuffersize = inbuffer.Length();
-  const unsigned char * data = inbuffer.Data();
-  adler = updateAdler32(adler, data, inbuffersize);
-  return Napi::Number::New(env, adler);
+  // out is owned by the allocation ZopfliCompress made; the buffer finalizer
+  // frees it once the JS side no longer references it.
+  Napi::Buffer<unsigned char> result = Napi::Buffer<unsigned char>::New(env, out, outsize,
+                                                                        FreeCompressResult);
+  return result;
 }
 
 Napi::Object Init(Napi::Env env, Napi::Object exports) {
   exports.Set(Napi::String::New(env, "deflate"), Napi::Function::New(env, CompressBinding::Async));
   exports.Set(Napi::String::New(env, "deflateSync"), Napi::Function::New(env, CompressBinding::Sync));
-  exports.Set(Napi::String::New(env, "adler32"), Napi::Function::New(env, Adler32));
   exports.Set(Napi::String::New(env, "pngcompress"), Napi::Function::New(env, PNGDeflate));
 
   return exports;

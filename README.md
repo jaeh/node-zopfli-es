@@ -14,8 +14,8 @@ It is considerably slower than gzip (~100x) so you may want to use it only for s
 
 ## Prerequisites for building
 
-- Python 2.7
-- GCC and Make (Unix) or Visual Studio Express (Windows), see [Node Building tools](https://github.com/TooTallNate/node-gyp#installation)
+- Python 3
+- GCC and Make (Unix) or Visual Studio (Windows), see [Node Building tools](https://github.com/nodejs/node-gyp#installation)
 
 ## Install
 
@@ -23,7 +23,7 @@ It is considerably slower than gzip (~100x) so you may want to use it only for s
 npm install node-zopfli-es
 ```
 
-or if you want zopfli binary globally
+or if you want the CLIs globally
 
 ```shell
 npm install -g node-zopfli-es
@@ -39,10 +39,35 @@ To gzip a file
 zopfli file.txt
 ```
 
+Flags:
+
+```shell
+--deflate          raw deflate (without container)
+--zlib             deflate using zlib container
+--gzip             deflate using gzip container
+--ext, -e          overwrite default file extension
+--iterations, -i   number of iterations (higher = smaller = slower, default 15)
+                   (aliases: --iter, --iters)
+--verbose, -v      verbose output
+--verbose_more     verbose output including every iteration cost
+```
+
+Multiple files can be given in one invocation: `zopfli a.txt b.txt`.
+
 To compress a png file
 
 ```shell
 zopflipng file.png out.png
+```
+
+Flags:
+
+```shell
+--lossy_transparent  allow altering hidden colors of fully transparent pixels
+--lossy              convert 16-bit per channel images to 8-bit per channel
+--iterations, -i     number of iterations for small images < 200 KiB (default 15)
+--iterations_large, -l
+                     number of iterations for large images > 200 KiB (default 5)
 ```
 
 #### Stream (async):
@@ -121,6 +146,21 @@ Here are the options with defaults values you can pass to zopfli:
 }
 ```
 
+#### PNG
+
+```js
+// Synchronous PNG compression. Returns a native error code (0 = success).
+// Options are the zopflipng options as numbers/arrays, see bin/zopflipng.js.
+const err = zopfli.pngcompress(inputFile, outputFile, {
+  lossy_transparent: 0,
+  lossy_8bit: 0,
+  auto_filter_strategy: 1,
+  use_zopfli: 1,
+  num_iterations: 15,
+  num_iterations_large: 5,
+})
+```
+
 ##### numiterations
 
 Maximum amount of times to rerun forward and backward pass to optimize LZ77 compression cost. Good values: 10, 15 for small files, 5 for files over several MB in size or it will be too slow.
@@ -147,18 +187,17 @@ npm install
 
 ## Tests
 
-[@magic/test](https://github.com/magic/test) is used, you can run it with:
+[@magic/test](https://github.com/magic/test) is used. `npm test` runs the suite
+with coverage (lib + bin are included in the coverage table).
 
 ```shell
 npm test
 ```
 
-The npm test command also runs nyc to create coverage reports.
-
 Fast testing without coverage:
 
 ```shell
-npm start
+npx t -p
 ```
 
 ## Formatting

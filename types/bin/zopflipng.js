@@ -53,16 +53,15 @@ const parsed = cli({
 })
 const options = {
   // Native pngcompress expects numbers (0/1) for boolean flags, not JS booleans.
-  lossy_transparent: parsed.args.lossy_transparent ? 1 : 0,
+  lossy_transparent: parsed.args.lossyTransparent ? 1 : 0,
   lossy_8bit: parsed.args.lossy ? 1 : 0,
   filter_strategies: [],
   auto_filter_strategy: 1,
   use_zopfli: 1,
   num_iterations: Number(parsed.args.iterations) || 15,
-  num_iterations_large: Number(parsed.args.iterations_large) || 5,
-  // block_split_strategy intentionally omitted: the native parser for this
-  // option is broken (always throws "Wrong value"); the native default
-  // (1 = "first") applies instead.
+  num_iterations_large: Number(parsed.args.iterationsLarge) || 5,
+  // block_split_strategy intentionally omitted: zopflipng keeps the field for
+  // backwards compatibility but never uses it, so passing it has no effect.
 }
 if (typeof positional[0] !== 'string') {
   console.log('You must provide a file to compress')

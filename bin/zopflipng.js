@@ -65,9 +65,8 @@ const options = {
   use_zopfli: 1,
   num_iterations: Number(parsed.args.iterations) || 15,
   num_iterations_large: Number(parsed.args.iterationsLarge) || 5,
-  // block_split_strategy intentionally omitted: the native parser for this
-  // option is broken (always throws "Wrong value"); the native default
-  // (1 = "first") applies instead.
+  // block_split_strategy intentionally omitted: zopflipng keeps the field for
+  // backwards compatibility but never uses it, so passing it has no effect.
 }
 
 if (typeof positional[0] !== 'string') {

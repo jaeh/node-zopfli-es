@@ -10,7 +10,7 @@ import zopfli from '../lib/zopfli.js'
  * Flags that consume a value (cannot be treated as boolean).
  * Everything else starting with `-` is a boolean flag.
  */
-const VALUE_FLAGS = new Set(['-i', '--iterations', '-e', '--ext', '--iter', '--iters'])
+const VALUE_FLAGS = new Set(['-i', '--iterations', '--iter', '--iters', '-e', '--ext'])
 
 /**
  * Extract positional (non-flag) arguments from process.argv.
@@ -36,8 +36,9 @@ const parsed = cli({
     ['--zlib'],
     ['--gzip'],
     ['--ext', '-e'],
-    ['--iterations', '-i'],
+    ['--iterations', '-i', '--iter', '--iters'],
     ['--verbose', '-v'],
+    ['--verbose_more'],
   ],
   default: {
     '--iterations': 15,
@@ -54,6 +55,7 @@ const parsed = cli({
       '--ext': 'overwrite default file extension',
       '--iterations': 'number of iterations (higher = smaller = slower)',
       '--verbose': 'verbose output',
+      '--verbose_more': 'verbose output including every iteration cost',
       '--help': 'show help and exit',
     },
   },
@@ -61,7 +63,7 @@ const parsed = cli({
 
 const options = {
   verbose: !!parsed.args.verbose,
-  verbose_more: false,
+  verbose_more: !!parsed.args.verboseMore,
   numiterations: Number(parsed.args.iterations) || 15,
   blocksplitting: true,
   blocksplittinglast: false,
@@ -78,6 +80,10 @@ if (parsed.args.deflate) {
 if (parsed.args.zlib) {
   method = zopfli.createZlib
   extension = 'zlib'
+}
+if (parsed.args.gzip) {
+  method = zopfli.createGzip
+  extension = 'gz'
 }
 if (parsed.args.ext) {
   extension = parsed.args.ext

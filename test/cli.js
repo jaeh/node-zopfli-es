@@ -64,6 +64,7 @@ export default [
   {
     fn: tryCatch(() => exec(`${binary} nonexistentfile.jpg`), ''),
     expect: is.error,
+    before: () => () => fs.rmrf('nonexistentfile.jpg.gz'),
     info: 'non-existent file returns error',
   },
 ]

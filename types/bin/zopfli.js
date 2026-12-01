@@ -74,6 +74,10 @@ if (parsed.args.zlib) {
   method = zopfli.createZlib
   extension = 'zlib'
 }
+if (parsed.args.gzip) {
+  method = zopfli.createGzip
+  extension = 'gz'
+}
 if (parsed.args.ext) {
   extension = parsed.args.ext
 }

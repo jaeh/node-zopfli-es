@@ -46,7 +46,7 @@
   "main": "lib/zopfli.js",
   "scripts": {
     "start": "npm test",
-    "build": "tsc",
+    "build": "tsc && npm run format",
     "lint": "lint",
     "test-cov": "t -i lib -i bin",
     "test": "t -p",

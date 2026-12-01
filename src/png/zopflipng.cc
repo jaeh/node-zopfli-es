@@ -5,10 +5,11 @@
 
 using namespace Napi;
 
-void parseOptions(const Napi::Object& options, ZopfliPNGOptions& png_options) {
+// Returns false (with a pending JS exception) if an option has a wrong type or value.
+bool parseOptions(const Napi::Object& options, ZopfliPNGOptions& png_options) {
+  const Napi::Env env = options.Env();
   Napi::String option_name;
   Napi::Value option_value;
-  const Napi::Env env = options.Env();
 
   if(!options.IsEmpty()) {
 
@@ -18,7 +19,7 @@ void parseOptions(const Napi::Object& options, ZopfliPNGOptions& png_options) {
       option_value = (options).Get(option_name);
       if(!option_value.IsNumber()) {
         Napi::TypeError::New(env, "Wrong type for option 'lossy_transparent'").ThrowAsJavaScriptException();
-
+        return false;
       }
       png_options.lossy_transparent = option_value.As<Napi::Number>().Int32Value();
     }
@@ -29,7 +30,7 @@ void parseOptions(const Napi::Object& options, ZopfliPNGOptions& png_options) {
       option_value = (options).Get(option_name);
       if(!option_value.IsNumber()) {
         Napi::TypeError::New(env, "Wrong type for option 'lossy_8bit'").ThrowAsJavaScriptException();
-
+        return false;
       }
       png_options.lossy_8bit = option_value.As<Napi::Number>().Int32Value();
     }
@@ -55,14 +56,14 @@ void parseOptions(const Napi::Object& options, ZopfliPNGOptions& png_options) {
           else if(strStrategy.compare("bruteforce") == 0) { strategy = kStrategyBruteForce; }
           else {
             Napi::TypeError::New(options.Env(), (std::string("Wrong strategy : ") + strStrategy).c_str()).ThrowAsJavaScriptException();
-
+            return false;
           }
           png_options.filter_strategies.push_back(strategy);
         }
       } else {
         //Wrong
         Napi::TypeError::New(env, "Wrong type for option 'filter_strategies'").ThrowAsJavaScriptException();
-
+        return false;
       }
     }
 
@@ -72,7 +73,7 @@ void parseOptions(const Napi::Object& options, ZopfliPNGOptions& png_options) {
       option_value = (options).Get(option_name);
       if(!option_value.IsNumber()) {
         Napi::TypeError::New(env, "Wrong type for option 'auto_filter_strategy'").ThrowAsJavaScriptException();
-
+        return false;
       }
       png_options.auto_filter_strategy = option_value.As<Napi::Number>().Int32Value();
     }
@@ -84,7 +85,7 @@ void parseOptions(const Napi::Object& options, ZopfliPNGOptions& png_options) {
       option_value = (options).Get(option_name);
       if(!option_value.IsNumber()) {
         Napi::TypeError::New(env, "Wrong type for option 'use_zopfli'").ThrowAsJavaScriptException();
-
+        return false;
       }
       png_options.use_zopfli = option_value.As<Napi::Number>().Int32Value();
     }
@@ -95,6 +96,7 @@ void parseOptions(const Napi::Object& options, ZopfliPNGOptions& png_options) {
       option_value = (options).Get(option_name);
       if(!option_value.IsNumber()) {
         Napi::TypeError::New(env, "Wrong type for option 'num_iterations'").ThrowAsJavaScriptException();
+        return false;
       }
       png_options.num_iterations = option_value.As<Napi::Number>().Int32Value();
     }
@@ -105,6 +107,7 @@ void parseOptions(const Napi::Object& options, ZopfliPNGOptions& png_options) {
       option_value = (options).Get(option_name);
       if(!option_value.IsNumber()) {
         Napi::TypeError::New(env, "Wrong type for option 'num_iterations_large'").ThrowAsJavaScriptException();
+        return false;
       }
       png_options.num_iterations_large = option_value.As<Napi::Number>().Int32Value();
     }
@@ -116,16 +119,20 @@ void parseOptions(const Napi::Object& options, ZopfliPNGOptions& png_options) {
       option_value = (options).Get(option_name);
       if(!option_value.IsString()) {
         Napi::TypeError::New(env, "Wrong type for option 'block_split_strategy'").ThrowAsJavaScriptException();
+        return false;
       }
+      strStrategy = option_value.As<Napi::String>().Utf8Value();
       if(strStrategy.compare("none") == 0) { png_options.block_split_strategy = 0; }
       else if(strStrategy.compare("first") == 0) { png_options.block_split_strategy = 1; }
       else if(strStrategy.compare("last") == 0) { png_options.block_split_strategy = 2; }
       else if(strStrategy.compare("both") == 0) { png_options.block_split_strategy = 3; }
       else {
         Napi::TypeError::New(env, "Wrong value for option 'block_split_strategy'").ThrowAsJavaScriptException();
+        return false;
       }
     }
   }
+  return true;
 }
 
 
@@ -133,19 +140,21 @@ Napi::Value PNGDeflate(const Napi::CallbackInfo& info) {
   const Napi::Env env = info.Env();
   if(info.Length() < 1 || !info[0].IsString()) {
     Napi::TypeError::New(env, "First argument must be a string").ThrowAsJavaScriptException();
+    return env.Undefined();
   }
   std::string imageName(info[0].As<Napi::String>().Utf8Value().c_str());
 
   if(info.Length() < 2 || !info[1].IsString()) {
-    Napi::TypeError::New(env, "First argument must be a string").ThrowAsJavaScriptException();
+    Napi::TypeError::New(env, "Second argument must be a string").ThrowAsJavaScriptException();
+    return env.Undefined();
   }
   std::string out_filename(info[1].As<Napi::String>().Utf8Value().c_str());
 
   ZopfliPNGOptions png_options;
 
-  if(info.Length() >= 2 && info[2].IsObject()) {
+  if(info.Length() >= 3 && info[2].IsObject()) {
     Napi::Object options = info[2].ToObject();
-    parseOptions(options, png_options);
+    if(!parseOptions(options, png_options)) return env.Undefined();
   }
 
   std::vector<unsigned char> image;
@@ -155,7 +164,11 @@ Napi::Value PNGDeflate(const Napi::CallbackInfo& info) {
   lodepng::State inputstate;
   std::vector<unsigned char> resultpng;
 
-  lodepng::load_file(origpng, imageName);
+  error = lodepng::load_file(origpng, imageName);
+  if (error) {
+    printf("Error loading %s: %s\n", imageName.c_str(), lodepng_error_text(error));
+    return Napi::Number::New(env, error);
+  }
 
   bool verbose = false;
   error = ZopfliPNGOptimize(origpng, png_options, verbose, &resultpng);
@@ -168,7 +181,10 @@ Napi::Value PNGDeflate(const Napi::CallbackInfo& info) {
     if (error) {
       printf("Error: verification of result failed.\n");
     } else {
-      lodepng::save_file(resultpng, out_filename);
+      error = lodepng::save_file(resultpng, out_filename);
+      if (error) {
+        printf("Error saving %s: %s\n", out_filename.c_str(), lodepng_error_text(error));
+      }
     }
   }
   return Napi::Number::New(env, error);

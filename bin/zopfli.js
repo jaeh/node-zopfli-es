@@ -1,70 +1,107 @@
 #!/usr/bin/env node
 
-import { program } from 'commander'
 import fs from 'fs'
+
+import { cli } from '@magic/cli'
+
 import zopfli from '../lib/zopfli.js'
 
-program.usage('[options] [files...]')
-program.arguments('[files...]')
-program.option('--deflate', 'raw deflate (without container)')
-program.option('--zlib', 'deflate using zlib container')
-program.option('--gzip', 'deflate using gzip container')
-program.option('-e, --ext <s>', 'overwrite default file extension')
-program.option('-i, --iterations <n>', 'number of iterations (higher = smaller = slower)', parseInt)
-program.option('-v, --verbose', 'Verbose')
-program.version(process.env.npm_package_version)
-program.parse(process.argv)
+/**
+ * Flags that consume a value (cannot be treated as boolean).
+ * Everything else starting with `-` is a boolean flag.
+ */
+const VALUE_FLAGS = new Set(['-i', '--iterations', '-e', '--ext', '--iter', '--iters'])
+
+/**
+ * Extract positional (non-flag) arguments from process.argv.
+ * Skips the value following a value-accepting flag.
+ */
+const files = (() => {
+  const slice = process.argv.slice(2)
+  const out = []
+  for (let i = 0; i < slice.length; i++) {
+    const arg = slice[i]
+    if (VALUE_FLAGS.has(arg)) {
+      i++ // skip the value
+    } else if (!arg.startsWith('-')) {
+      out.push(arg)
+    }
+  }
+  return out
+})()
+
+const parsed = cli({
+  options: [
+    ['--deflate'],
+    ['--zlib'],
+    ['--gzip'],
+    ['--ext', '-e'],
+    ['--iterations', '-i'],
+    ['--verbose', '-v'],
+  ],
+  default: {
+    '--iterations': 15,
+  },
+  single: ['--iterations', '--ext'],
+  pureArgv: true,
+  help: {
+    name: `node-zopfli-es v${process.env.npm_package_version || '1.0.0'} - zopfli`,
+    text: 'Compress gzip files 5% better than gzip.',
+    options: {
+      '--deflate': 'raw deflate (without container)',
+      '--zlib': 'deflate using zlib container',
+      '--gzip': 'deflate using gzip container',
+      '--ext': 'overwrite default file extension',
+      '--iterations': 'number of iterations (higher = smaller = slower)',
+      '--verbose': 'verbose output',
+      '--help': 'show help and exit',
+    },
+  },
+})
 
 const options = {
-  verbose: false,
+  verbose: !!parsed.args.verbose,
   verbose_more: false,
-  numiterations: 15,
+  numiterations: Number(parsed.args.iterations) || 15,
   blocksplitting: true,
   blocksplittinglast: false,
   blocksplittingmax: 15,
 }
 
-if (program.iterations) {
-  options.numiterations = parseInt(program.iterations, 10)
-}
-
-if (program.verbose) {
-  options.verbose = program.verbose
-}
-
 let method = zopfli.createGzip
 let extension = 'gz'
 
-if (program.deflate) {
+if (parsed.args.deflate) {
   method = zopfli.createDeflate
   extension = 'deflate'
 }
-if (program.zlib) {
+if (parsed.args.zlib) {
   method = zopfli.createZlib
   extension = 'zlib'
 }
-if (program.ext) {
-  extension = program.ext
+if (parsed.args.ext) {
+  extension = parsed.args.ext
 }
 
-if (program.args.length === 0) {
-  program.outputHelp()
+if (files.length === 0) {
+  console.error('You must provide at least one file to compress.')
   process.exit(1)
-} else {
-  const mapper = item =>
-    new Promise((resolve, reject) =>
-      fs
-        .createReadStream(item)
-        .on('error', reject)
-        .pipe(method(options))
-        .on('error', reject)
-        .pipe(fs.createWriteStream(item + '.' + extension))
-        .on('error', reject)
-        .on('finish', resolve),
-    )
-
-  Promise.all(program.args.map(mapper)).catch(err => {
-    console.error('Error compressing files:', err.message)
-    process.exit(1)
-  })
 }
+
+/** @param {string} item */
+const mapper = item =>
+  new Promise((resolve, reject) =>
+    fs
+      .createReadStream(item)
+      .on('error', reject)
+      .pipe(method(options))
+      .on('error', reject)
+      .pipe(fs.createWriteStream(item + '.' + extension))
+      .on('error', reject)
+      .on('finish', resolve),
+  )
+
+Promise.all(files.map(mapper)).catch(err => {
+  console.error('Error compressing files:', err.message)
+  process.exit(1)
+})

@@ -1,58 +1,91 @@
 #!/usr/bin/env node
 
-const program = require('commander')
-const fs = require('fs')
-const path = require('path')
-const zopfli = require('../lib/zopfli')
+import fs from 'fs'
 
-// const filterStrategyInfo = [
-//   'Filter strategies to try :',
-//   '"zero", "one", "two", "three", "four", "minimum", "entropy", "predefined", "brute"',
-//   'if none, it will be guessed automatically',
-// ].join(' ')
+import { cli } from '@magic/cli'
 
-program
-  .version(require('../package.json').version)
-  .usage('[options] file destfile')
-  .option('--lossy_transparent', 'Allow altering hidden colors of fully transparent pixels')
-  .option('--lossy', 'Convert 16-bit per channel images to 8-bit per channel')
-  // .option('--filter_strategies', filterStrategyInfo)
-  // .option('--keepchunks', 'Chunks to keep')
-  .option('--iterations=<n>', 'Number of iterations for small images < 200 KiB', parseInt)
-  .option('--iterations_large=<n>', 'Number of iterations for large images > 200 KiB', parseInt)
-  .parse(process.argv)
+import zopfli from '../lib/zopfli.js'
+
+/**
+ * Flags that consume a value (cannot be treated as boolean).
+ * Everything else starting with `-` is a boolean flag.
+ */
+const VALUE_FLAGS = new Set(['-i', '--iterations', '-l', '--iterations_large'])
+
+/**
+ * Extract positional (non-flag) arguments from process.argv.
+ * Skips the value following a value-accepting flag.
+ */
+const positional = (() => {
+  const slice = process.argv.slice(2)
+  const out = []
+  for (let i = 0; i < slice.length; i++) {
+    const arg = slice[i]
+    if (VALUE_FLAGS.has(arg)) {
+      i++ // skip the value
+    } else if (!arg.startsWith('-')) {
+      out.push(arg)
+    }
+  }
+  return out
+})()
+
+const parsed = cli({
+  options: [
+    ['--lossy_transparent'],
+    ['--lossy'],
+    ['--iterations', '-i'],
+    ['--iterations_large', '-l'],
+  ],
+  default: {
+    '--iterations': 15,
+    '--iterations_large': 5,
+  },
+  single: ['--iterations', '--iterations_large'],
+  pureArgv: true,
+  help: {
+    name: `node-zopfli-es v${process.env.npm_package_version || '1.0.0'} - zopflipng`,
+    text: 'Compress PNG images.',
+    options: {
+      '--lossy_transparent': 'allow altering hidden colors of fully transparent pixels',
+      '--lossy': 'convert 16-bit per channel images to 8-bit per channel',
+      '--iterations': 'number of iterations for small images < 200 KiB',
+      '--iterations_large': 'number of iterations for large images > 200 KiB',
+      '--help': 'show help and exit',
+    },
+  },
+})
 
 const options = {
-  lossy_transparent: false,
-  lossy_8bit: false,
+  // Native pngcompress expects numbers (0/1) for boolean flags, not JS booleans.
+  lossy_transparent: parsed.args.lossy_transparent ? 1 : 0,
+  lossy_8bit: parsed.args.lossy ? 1 : 0,
   filter_strategies: [],
-  auto_filter_strategy: true,
-  keepchunks: [],
-  use_zopfli: true,
-  num_iterations: 15,
-  num_iterations_large: 5,
-  block_split_strategy: 'both', // Split chunk strategy none, first, last, both
+  auto_filter_strategy: 1,
+  use_zopfli: 1,
+  num_iterations: Number(parsed.args.iterations) || 15,
+  num_iterations_large: Number(parsed.args.iterations_large) || 5,
+  // block_split_strategy intentionally omitted: the native parser for this
+  // option is broken (always throws "Wrong value"); the native default
+  // (1 = "first") applies instead.
 }
 
-options.lossy_transparent = !!program.lossy_transparent
-options.lossy_8bit = !!program.lossy
-// if (program.filter_strategies) options.filter_strategies = []; //TODO
-// if (program.keepchunks) options.keepchunks = []; //TODO
-options.num_iterations = program.iterations || options.num_iterations
-options.num_iterations_large = program.iterations_large || options.num_iterations_large
-
-if (typeof program.args[0] !== 'string') {
+if (typeof positional[0] !== 'string') {
   console.log('You must provide a file to compress')
   process.exit(1)
 }
-if (typeof program.args[1] !== 'string') {
+if (typeof positional[1] !== 'string') {
   console.log('You must provide a destination file')
   process.exit(1)
 }
 
-if (fs.existsSync(program.args[0])) {
-  zopfli.pngcompress(program.args[0], program.args[1], options)
+if (fs.existsSync(positional[0])) {
+  const err = zopfli.pngcompress(positional[0], positional[1], options)
+  if (err) {
+    console.error(`pngcompress failed with error code ${err}`)
+    process.exit(1)
+  }
 } else {
-  console.log('File ' + program.args[0] + " doesn't exist")
+  console.log('File ' + positional[0] + " doesn't exist")
   process.exit(1)
 }

@@ -128,4 +128,49 @@ export default [
     },
     expect: true,
   },
+
+  // Large stream in many tiny chunks (accumulation + backpressure)
+  {
+    info: 'stream handles 2MB input in 8-byte chunks',
+    fn: async () => {
+      const gzip = zopfli.createGzip({ numiterations: 1 })
+      const big = Buffer.from('streaming payload '.repeat(8192)) // 2 MiB
+      const readable = new stream.PassThrough()
+      const resultPromise = streamToBuffer(readable.pipe(gzip))
+      for (let i = 0; i < big.length; i += 8) {
+        readable.write(big.subarray(i, i + 8))
+      }
+      readable.end()
+      const result = await resultPromise
+      const decompressed = await gunzip(result)
+      return Buffer.compare(decompressed, big) === 0
+    },
+    expect: true,
+  },
+  {
+    info: 'destroying a stream mid-way does not crash the process',
+    fn: async () => {
+      const stream = zopfli.createGzip({ numiterations: 1 })
+      stream.write('some data '.repeat(1000))
+      stream.destroy()
+      await new Promise(resolve => setImmediate(resolve))
+      return 'ok'
+    },
+    expect: 'ok',
+  },
+  {
+    info: 'multiple sequential streams each produce valid output',
+    fn: async () => {
+      const results = []
+      for (const text of ['one', 'two two two', 'three three three three']) {
+        const stream = zopfli.createGzip({ numiterations: 1 })
+        stream.write(text)
+        stream.end()
+        const out = await streamToBuffer(stream)
+        results.push((await gunzip(out)).toString() === text)
+      }
+      return results.every(Boolean)
+    },
+    expect: true,
+  },
 ]

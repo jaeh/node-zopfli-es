@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true
+  },
+  "include": ["lib/**/*.js", "bin/**/*.js", "test/**/*"],
+  "exclude": ["node_modules", "zopfli", "build"]
+}

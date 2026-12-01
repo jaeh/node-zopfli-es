@@ -1,9 +1,22 @@
 {
   "name": "node-zopfli-es",
-  "description": "Bindings for Zopfli compressing lib. Compress gzip files 5% better than gzip.",
   "version": "2.0.6",
+  "description": "Bindings for Zopfli compressing lib. Compress gzip files 5% better than gzip.",
+  "keywords": [
+    "compress",
+    "deflate",
+    "es6",
+    "gzip",
+    "node-addon-api",
+    "zlib",
+    "zopfli"
+  ],
+  "homepage": "https://github.com/jaeh/node-zopfli-es",
+  "bugs": {
+    "url": "https://github.com/jaeh/node-zopfli-es/issues"
+  },
+  "license": "MIT",
   "author": "Jascha Ehrenreich <j@jaeh.at>",
-  "type": "module",
   "contributors": [
     "duralog <funisher@gmail.com>",
     "MayhemYDG <stepien.nicolas@gmail.com>",
@@ -14,37 +27,9 @@
     "Jascha Ehrenreich <j@jaeh.at>",
     "Mark Suska"
   ],
-  "license": "MIT",
-  "keywords": [
-    "zopfli",
-    "zlib",
-    "compress",
-    "gzip",
-    "deflate",
-    "es6",
-    "node-addon-api"
-  ],
-  "homepage": "https://github.com/jaeh/node-zopfli-es",
   "repository": {
     "type": "git",
     "url": "https://github.com/jaeh/node-zopfli-es.git"
-  },
-  "bugs": {
-    "url": "https://github.com/jaeh/node-zopfli-es/issues"
-  },
-  "engines": {
-    "node": ">=8.11.2"
-  },
-  "dependencies": {
-    "@magic/cli": "0.0.55",
-    "node-addon-api": "8.9.2",
-    "node-gyp": "13.1.0"
-  },
-  "devDependencies": {
-    "@magic/format": "0.0.75",
-    "@magic/test": "0.3.50",
-    "eslint": "10.13.0",
-    "globals": "17.13.0"
   },
   "bin": {
     "zopfli": "bin/zopfli.js",
@@ -57,18 +42,38 @@
     "zopfli",
     "binding.gyp"
   ],
+  "type": "module",
+  "main": "lib/zopfli.js",
   "scripts": {
     "start": "npm test",
-    "lint": "eslint .",
+    "build": "tsc",
+    "lint": "lint",
     "test-cov": "t -i lib -i bin",
     "test": "t -p",
     "format": "f -w -e zopfli",
     "format:check": "f -e zopfli",
-    "update:zopfli": "cd zopfli && git pull origin master && cd .."
+    "update:zopfli": "cd zopfli && git pull origin master && cd ..",
+    "tsc": "tsc --noEmit",
+    "tsc:test": "tsc --noEmit -p tsconfig.test.json",
+    "check": "npm run tsc && npm run tsc:test && npm run lint"
   },
-  "main": "lib/zopfli.js",
-  "gypfile": true,
+  "dependencies": {
+    "@magic/cli": "0.0.56",
+    "node-addon-api": "8.9.2",
+    "node-gyp": "13.1.0"
+  },
+  "devDependencies": {
+    "@magic/format": "0.0.83",
+    "@magic/lint": "0.0.7",
+    "@magic/test": "0.3.63",
+    "globals": "17.14.0",
+    "typescript": "npm:@typescript/typescript6"
+  },
+  "engines": {
+    "node": ">=8.11.2"
+  },
   "allowScripts": {
     "canvas@3.2.3": true
-  }
+  },
+  "gypfile": true
 }

@@ -3,9 +3,99 @@
 #include "zopfli-binding.h"
 #include "png/zopflipng.h"
 
+#include <cstdio>
+#include <sstream>
+#include <string>
+
+#ifndef _WIN32
+#include <unistd.h>
+#endif
+
 namespace nodezopfli {
 
 using namespace Napi;
+
+// zopfli's verbose summary lines ("Original Size: ...% Removed") compute their
+// percentage with unsigned size_t arithmetic, which underflows into a huge
+// bogus value whenever the compressed output is larger than the input. zopfli
+// is a vendored dependency, so instead of patching it we capture stderr while
+// compressing and re-emit those lines with a corrected percentage that toggles
+// between "Removed" (output smaller) and "Added" (output larger).
+static void RewriteVerboseSummary(const std::string& captured) {
+  std::string out;
+  std::string line;
+  std::istringstream stream(captured);
+  while (std::getline(stream, line)) {
+    if (line.compare(0, 15, "Original Size: ") == 0) {
+      unsigned long long in_size = 0;
+      unsigned long long out_size = 0;
+      char label[64];
+      label[0] = '\0';
+      if (sscanf(line.c_str(), "Original Size: %llu, %63[^:]: %llu",
+                 &in_size, label, &out_size) == 3) {
+        double pct = (in_size == 0)
+                        ? 0.0
+                        : 100.0 * ((double)in_size - (double)out_size) / ((double)in_size);
+        char fixed[512];
+        int written = snprintf(fixed, sizeof(fixed),
+                               "Original Size: %llu, %s: %llu, Compression: %.6f%% %s",
+                               in_size, label, out_size, pct < 0 ? -pct : pct,
+                               pct < 0 ? "Added" : "Removed");
+        if (written >= 0) line = fixed;
+      }
+    }
+    out += line;
+    out += '\n';
+  }
+  if (!out.empty()) {
+    fputs(out.c_str(), stderr);
+    fflush(stderr);
+  }
+}
+
+// ZopfliCompress wrapper that fixes the verbose summary lines described above.
+// NOTE: the fd-level stderr redirection is process-wide, so concurrent verbose
+// compressions may interleave with each other and with other stderr writers.
+static void ZopfliCompressFixedVerbose(ZopfliOptions* options, ZopfliFormat format,
+                                       const unsigned char* in, size_t insize,
+                                       unsigned char** out, size_t* outsize) {
+#ifdef _WIN32
+  ZopfliCompress(options, format, in, insize, out, outsize);
+#else
+  if (!options->verbose) {
+    ZopfliCompress(options, format, in, insize, out, outsize);
+    return;
+  }
+  int pipefd[2];
+  if (pipe(pipefd) != 0) {
+    ZopfliCompress(options, format, in, insize, out, outsize);
+    return;
+  }
+  int saved_stderr = dup(2);
+  if (saved_stderr < 0) {
+    close(pipefd[0]);
+    close(pipefd[1]);
+    ZopfliCompress(options, format, in, insize, out, outsize);
+    return;
+  }
+  fflush(stderr);
+  dup2(pipefd[1], 2);
+  close(pipefd[1]);
+
+  ZopfliCompress(options, format, in, insize, out, outsize);
+
+  dup2(saved_stderr, 2);
+  close(saved_stderr);
+  std::string captured;
+  char buffer[4096];
+  ssize_t n;
+  while ((n = read(pipefd[0], buffer, sizeof(buffer))) > 0) {
+    captured.append(buffer, static_cast<size_t>(n));
+  }
+  close(pipefd[0]);
+  RewriteVerboseSummary(captured);
+#endif
+}
 
 inline bool ParseArgs(const Napi::CallbackInfo& info, ZopfliFormat& format, ZopfliOptions& zopfli_options) {
   const Napi::Env env = info.Env();
@@ -145,7 +235,8 @@ class CompressWorker : public Napi::AsyncWorker {
   // should go on `this`.
   void Execute() override {
     std::string* input = &this->input;
-    ZopfliCompress(&zopfli_options, format, (const unsigned char*)input->data(), input->length(), (unsigned char **)&resultdata, &resultsize);
+    ZopfliCompressFixedVerbose(&zopfli_options, format, (const unsigned char*)input->data(),
+                               input->length(), (unsigned char**)&resultdata, &resultsize);
   }
 
   // Executed when the async work is complete
@@ -198,9 +289,9 @@ Napi::Value CompressBinding::Sync(const Napi::CallbackInfo& info) {
   const unsigned char * inbufferdata = inbuffer.Data();
   unsigned char* out = 0;
   size_t outsize = 0;
-  ZopfliCompress(&zopfli_options, format,
-    inbufferdata, inbuffersize,
-    &out, &outsize);
+  ZopfliCompressFixedVerbose(&zopfli_options, format,
+                             inbufferdata, inbuffersize,
+                             &out, &outsize);
   return Napi::Buffer<unsigned char>::New(info.Env(), out, outsize);
 }
 

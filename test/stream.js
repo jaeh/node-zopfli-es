@@ -1,8 +1,7 @@
-import { is } from '@magic/test'
 import fs from 'fs'
-import zlib from 'zlib'
-import util from 'util'
 import stream from 'stream'
+import util from 'util'
+import zlib from 'zlib'
 
 import zopfli from '../lib/zopfli.js'
 
@@ -13,10 +12,14 @@ const inflateRaw = util.promisify(zlib.inflateRaw)
 const fixture = fs.readFileSync('test/.fixtures/test.js')
 
 // Helper to convert stream to buffer
+/**
+ * @param {import('stream').Readable} streamData
+ */
 const streamToBuffer = streamData => {
   return new Promise((resolve, reject) => {
+    /** @type {Buffer[]} */
     const chunks = []
-    streamData.on('data', chunk => chunks.push(chunk))
+    streamData.on('data', (/** @param {Buffer} chunk */ chunk) => chunks.push(chunk))
     streamData.on('end', () => resolve(Buffer.concat(chunks)))
     streamData.on('error', reject)
   })

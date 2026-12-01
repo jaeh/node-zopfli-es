@@ -1,7 +1,8 @@
-import { is } from '@magic/test'
 import fs from 'fs'
-import zlib from 'zlib'
 import util from 'util'
+import zlib from 'zlib'
+
+import { is } from '@magic/test'
 
 import zopfli from '../lib/zopfli.js'
 
@@ -24,7 +25,7 @@ export default [
   {
     info: 'result can be zlib.inflated',
     fn: async () => {
-      const res = await inflate(zopfli.zlibSync(fixture))
+      const res = await inflate(/** @type {Buffer} */ (zopfli.zlibSync(fixture)))
       return res.toString()
     },
     expect: fixture.toString(),
@@ -32,11 +33,12 @@ export default [
   {
     info: 'zopfli.zlibSync result is equal to zopfli.zlib',
     fn: async () => {
-      const res = await inflate(zopfli.zlibSync(fixture))
+      const res = await inflate(/** @type {Buffer} */ (zopfli.zlibSync(fixture)))
       return res.toString()
     },
+    /** @param {string} t */
     expect: async t => {
-      const fixed = await inflate(await zopfli.zlib(fixture))
+      const fixed = await inflate(/** @type {Buffer} */ (await zopfli.zlib(fixture)))
       return t.toString() === fixed.toString()
     },
   },

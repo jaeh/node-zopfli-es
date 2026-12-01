@@ -1,6 +1,7 @@
-import { is } from '@magic/test'
-import zlib from 'zlib'
 import util from 'util'
+import zlib from 'zlib'
+
+import { is } from '@magic/test'
 
 import zopfli from '../lib/zopfli.js'
 
@@ -16,7 +17,7 @@ export default [
   {
     info: 'compress empty buffer can be inflated to empty',
     fn: async () => {
-      const result = await zopfli.compress(Buffer.alloc(0))
+      const result = /** @type {Buffer} */ (await zopfli.compress(Buffer.alloc(0)))
       const inflated = await inflateRaw(result)
       return inflated.length === 0
     },
@@ -39,7 +40,7 @@ export default [
   {
     info: 'compress single byte can be inflated correctly',
     fn: async () => {
-      const result = await zopfli.compress(Buffer.from('a'))
+      const result = /** @type {Buffer} */ (await zopfli.compress(Buffer.from('a')))
       const inflated = await inflateRaw(result)
       return inflated.toString() === 'a'
     },
@@ -59,7 +60,7 @@ export default [
     info: 'compress large buffer can be inflated correctly',
     fn: async () => {
       const largeBuffer = Buffer.alloc(1024 * 1024, 'y')
-      const result = await zopfli.compress(largeBuffer)
+      const result = /** @type {Buffer} */ (await zopfli.compress(largeBuffer))
       const inflated = await inflateRaw(result)
       return inflated.toString() === largeBuffer.toString()
     },
@@ -79,7 +80,7 @@ export default [
     info: 'compress binary data with null bytes can be inflated correctly',
     fn: async () => {
       const binary = Buffer.from([0, 1, 0, 255, 128, 127, 0, 0])
-      const result = await zopfli.compress(binary)
+      const result = /** @type {Buffer} */ (await zopfli.compress(binary))
       const inflated = await inflateRaw(result)
       return Buffer.compare(inflated, binary) === 0
     },
@@ -96,7 +97,7 @@ export default [
     info: 'compress unicode string can be inflated correctly',
     fn: async () => {
       const unicode = 'Hello 世界 🌍 مرحبا'
-      const result = await zopfli.compress(unicode)
+      const result = /** @type {Buffer} */ (await zopfli.compress(unicode))
       const inflated = await inflateRaw(result)
       return inflated.toString() === unicode
     },
@@ -146,7 +147,7 @@ export default [
     info: 'compress handles newlines correctly',
     fn: async () => {
       const text = 'line1\nline2\tline3\r\nline4\n\nline6'
-      const result = await zopfli.compress(text)
+      const result = /** @type {Buffer} */ (await zopfli.compress(text))
       const inflated = await inflateRaw(result)
       return inflated.toString() === text
     },

@@ -1,4 +1,5 @@
 import { is } from '@magic/test'
+
 import zopfli from '../lib/zopfli.js'
 
 export default [

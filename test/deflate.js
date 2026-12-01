@@ -1,7 +1,8 @@
-import { is } from '@magic/test'
 import fs from 'fs'
-import zlib from 'zlib'
 import util from 'util'
+import zlib from 'zlib'
+
+import { is } from '@magic/test'
 
 import zopfli from '../lib/zopfli.js'
 
@@ -9,13 +10,19 @@ const inflateRaw = util.promisify(zlib.inflateRaw)
 
 const fixture = fs.readFileSync('test/.fixtures/test.js')
 
+/**
+ * Call `fn` with `args`, swallowing thrown errors
+ * @param {(...args: never[]) => unknown} fn
+ * @param {unknown[]} args
+ * @returns {Promise<unknown>}
+ */
 const catchable = async (fn, ...args) => {
   const oldError = console.error
   console.error = () => {}
   try {
-    const res = await fn(...args)
+    const res = await fn(.../** @type {never[]} */ (args))
     return res
-  } catch (e) {
+  } catch (_e) {
     // return e
   }
   console.error = oldError
@@ -44,12 +51,15 @@ export default [
   },
   {
     info: 'zopfli.deflate called with a string can be inflated using zlib',
-    fn: async () => await inflateRaw(await zopfli.deflate(fixture.toString())),
+    fn: async () =>
+      await inflateRaw(/** @type {Buffer} */ (await zopfli.deflate(fixture.toString()))),
+    /** @param {Buffer} t */
     expect: t => fixture.toString() === t.toString(),
   },
   {
     info: 'zopfli.deflate called with a buffer can be inflated using zlib',
-    fn: async () => await inflateRaw(await zopfli.deflate(fixture)),
+    fn: async () => await inflateRaw(/** @type {Buffer} */ (await zopfli.deflate(fixture))),
+    /** @param {Buffer} t */
     expect: t => fixture.toString() === t.toString(),
   },
 ]

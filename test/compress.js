@@ -1,7 +1,8 @@
-import { is } from '@magic/test'
 import fs from 'fs'
-import zlib from 'zlib'
 import util from 'util'
+import zlib from 'zlib'
+
+import { is } from '@magic/test'
 
 import zopfli from '../lib/zopfli.js'
 
@@ -29,22 +30,23 @@ export default [
   },
   {
     info: 'type = "gzip" is honored',
-    fn: async () => await gunzip(await zopfli.compress(fixture, 'gzip')),
+    fn: async () => await gunzip(/** @type {Buffer} */ (await zopfli.compress(fixture, 'gzip'))),
     expect: fixture,
   },
   {
     info: 'type = "deflate" is honored',
-    fn: async () => await inflateRaw(await zopfli.compress(fixture, 'deflate')),
+    fn: async () =>
+      await inflateRaw(/** @type {Buffer} */ (await zopfli.compress(fixture, 'deflate'))),
     expect: fixture,
   },
   {
     info: 'type = "zlib" is honored',
-    fn: async () => await inflate(await zopfli.compress(fixture, 'zlib')),
+    fn: async () => await inflate(/** @type {Buffer} */ (await zopfli.compress(fixture, 'zlib'))),
     expect: fixture,
   },
   {
     info: 'type = "deflate" is default',
-    fn: async () => await inflateRaw(await zopfli.compress(fixture)),
+    fn: async () => await inflateRaw(/** @type {Buffer} */ (await zopfli.compress(fixture))),
     expect: fixture,
   },
   {

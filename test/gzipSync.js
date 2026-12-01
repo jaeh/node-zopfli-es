@@ -1,25 +1,14 @@
-import { is } from '@magic/test'
 import fs from 'fs'
-import zlib from 'zlib'
 import util from 'util'
+import zlib from 'zlib'
+
+import { is } from '@magic/test'
 
 import zopfli from '../lib/zopfli.js'
 
 const gunzip = util.promisify(zlib.gunzip)
 
 const fixture = fs.readFileSync('test/.fixtures/test.js')
-
-const catchable = async (fn, ...args) => {
-  const oldError = console.error
-  console.error = () => {}
-  try {
-    const res = await fn(...args)
-    return res
-  } catch (e) {
-    // return e
-  }
-  console.error = oldError
-}
 
 export default [
   { fn: zopfli.gzipSync(), expect: is.error, info: 'empty buffer returns error' },
@@ -36,12 +25,12 @@ export default [
   },
   {
     info: 'zopfli.gzip called with a string can be inflated using zlib',
-    fn: async () => await gunzip(zopfli.gzipSync(fixture.toString())),
+    fn: async () => await gunzip(/** @type {Buffer} */ (zopfli.gzipSync(fixture.toString()))),
     expect: fixture,
   },
   {
     info: 'zopfli.gzip called with a buffer can be inflated using zlib',
-    fn: async () => await gunzip(zopfli.gzipSync(fixture)),
+    fn: async () => await gunzip(/** @type {Buffer} */ (zopfli.gzipSync(fixture))),
     expect: fixture,
   },
 ]

@@ -1,24 +1,14 @@
-import { is } from '@magic/test'
 import fs from 'fs'
-import zlib from 'zlib'
 import util from 'util'
+import zlib from 'zlib'
+
+import { is } from '@magic/test'
 
 import zopfli from '../lib/zopfli.js'
 
 const inflateRaw = util.promisify(zlib.inflateRaw)
 
 const fixture = fs.readFileSync('test/.fixtures/test.js')
-
-const catchable = async (fn, ...args) => {
-  const oldError = console.error
-  console.error = () => {}
-  try {
-    return fn(...args)
-  } catch (e) {
-    // return e
-  }
-  console.error = oldError
-}
 
 export default [
   // {
@@ -43,12 +33,15 @@ export default [
   },
   {
     info: 'zopfli.deflate called with a string can be inflated using zlib',
-    fn: async () => await inflateRaw(zopfli.deflateSync(fixture.toString())),
+    fn: async () =>
+      await inflateRaw(/** @type {Buffer} */ (zopfli.deflateSync(fixture.toString()))),
+    /** @param {Buffer} t */
     expect: t => fixture.toString() === t.toString(),
   },
   {
     info: 'zopfli.deflate called with a buffer can be inflated using zlib',
-    fn: async () => await inflateRaw(zopfli.deflateSync(fixture)),
+    fn: async () => await inflateRaw(/** @type {Buffer} */ (zopfli.deflateSync(fixture))),
+    /** @param {Buffer} t */
     expect: t => fixture.toString() === t.toString(),
   },
 ]

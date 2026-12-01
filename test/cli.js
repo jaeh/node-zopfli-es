@@ -168,8 +168,14 @@ export default [
     expect: true,
   },
   {
+    after: async () => {
+      const gzFile = path.join(process.cwd(), 'test', '.fixtures.gz')
+      await fs.rmrf(gzFile)
+    },
     fn: tryCatch(async () => {
-      await exec(`${binary} ${path.join(process.cwd(), 'test', '.fixtures')} --iterations 1`)
+      const dir = path.join(process.cwd(), 'test', '.fixtures')
+      const result = await exec(`${binary} ${dir} --iterations 1`)
+      return result
     }),
     expect: is.error,
     info: 'a directory as input fails',

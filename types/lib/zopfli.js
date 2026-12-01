@@ -1,7 +1,7 @@
 'use strict'
 import stream from 'stream'
 
-import zopfli from './binding.cjs'
+import zopfli from './binding.js'
 /** @typedef {((err: Error | null, data: Buffer | null) => void)} DeflateCallback */
 /** @typedef {{ [key: string]: unknown }} Options */
 /* Streaming part */
@@ -20,12 +20,6 @@ export default class Zopfli extends stream.Transform {
    */
   constructor(format = 'deflate', options) {
     super()
-    /** @type {boolean} */
-    this.first = true
-    /** @type {number} */
-    this.adler = 0x01
-    /** @type {number | null} */
-    this.crc = null
     /** @type {string} */
     this.format = format
     /** @type {Options} */

@@ -11,5 +11,5 @@
     "types": ["node"]
   },
   "include": ["bin/**/*.js"],
-  "exclude": ["node_modules", "zopfli", "build", "lib/binding.cjs", "lib/zopfli.js"]
+  "exclude": ["node_modules", "zopfli", "build"]
 }

@@ -79,9 +79,7 @@ export default [
       try {
         await zopfli.gzip(
           fixture,
-          /** @type {import('../lib/zopfli.js').Options} */ (
-            /** @type {unknown} */ (options)
-          ),
+          /** @type {import('../lib/zopfli.js').Options} */ (/** @type {unknown} */ (options)),
         )
         return null
       } catch (e) {

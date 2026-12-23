@@ -199,13 +199,18 @@ export default [
     info: 'deflate (async) surfaces a throwing options get trap',
   },
   {
-    fn: () => throws(() => native.pngcompress(png, '/tmp/zopfli-proxy.png', getThrowsProxy('lossy_transparent'))),
+    fn: () =>
+      throws(() =>
+        native.pngcompress(png, '/tmp/zopfli-proxy.png', getThrowsProxy('lossy_transparent')),
+      ),
     expect: message('proxy-get-boom'),
     info: 'pngcompress surfaces a throwing options get trap',
   },
   {
     fn: () =>
-      throws(() => native.pngcompress(png, '/tmp/zopfli-proxy.png', getThrowsProxy('filter_strategies'))),
+      throws(() =>
+        native.pngcompress(png, '/tmp/zopfli-proxy.png', getThrowsProxy('filter_strategies')),
+      ),
     expect: message('proxy-get-boom'),
     info: 'pngcompress surfaces a throwing get trap for filter_strategies',
   },

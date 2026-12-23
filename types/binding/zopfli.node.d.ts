@@ -30,11 +30,7 @@ declare const zopfli: {
    * @param {Record<string, unknown>} options
    * @returns {Buffer}
    */
-  deflateSync: (
-    input: Buffer,
-    format: string,
-    options: Record<string, unknown>,
-  ) => Buffer
+  deflateSync: (input: Buffer, format: string, options: Record<string, unknown>) => Buffer
 
   /**
    * Synchronous PNG compression (lossy/lossless). Returns a native error code.
@@ -43,11 +39,7 @@ declare const zopfli: {
    * @param {Record<string, unknown>} options
    * @returns {number} 0 on success, non-zero on error
    */
-  pngcompress: (
-    input: string,
-    output: string,
-    options: Record<string, unknown>,
-  ) => number
+  pngcompress: (input: string, output: string, options: Record<string, unknown>) => number
 }
 
 export = zopfli

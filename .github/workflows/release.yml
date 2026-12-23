@@ -59,6 +59,10 @@ jobs:
     name: publish
     needs: prebuild
     runs-on: ubuntu-latest
+    # Protected environment: configure required reviewers in repo settings
+    # (Settings → Environments → npm-publish) and use the same name in the
+    # npm trusted publisher config.
+    environment: npm-publish
     permissions:
       contents: read
       id-token: write # npm trusted publishing (OIDC) + provenance

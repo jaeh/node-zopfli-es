@@ -83,4 +83,4 @@ jobs:
           merge-multiple: true
       - name: publish
         # prepublishOnly regenerates types and runs the test suite first.
-        run: npm ci && npm publish --provenance
+        run: npm ci && npm stage publish --provenance

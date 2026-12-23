@@ -4,7 +4,11 @@ declare namespace _default {
     export { pngcompress };
 }
 export default _default;
-import { deflate } from "./binding/zopfli.node";
-import { deflateSync } from "./binding/zopfli.node";
-import { pngcompress } from "./binding/zopfli.node";
-export { deflate, deflateSync, pngcompress };
+export type NativeBinding = {
+    deflate: (input: Buffer, format: string, options: Record<string, unknown>, callback: (err: Error | null, out: Buffer | null) => void) => void;
+    deflateSync: (input: Buffer, format: string, options: Record<string, unknown>) => Buffer;
+    pngcompress: (input: string, output: string, options: Record<string, unknown>) => number;
+};
+export const deflate: (input: Buffer, format: string, options: Record<string, unknown>, callback: (err: Error | null, out: Buffer | null) => void) => void;
+export const deflateSync: (input: Buffer, format: string, options: Record<string, unknown>) => Buffer;
+export const pngcompress: (input: string, output: string, options: Record<string, unknown>) => number;

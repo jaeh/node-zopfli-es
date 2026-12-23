@@ -76,7 +76,8 @@ Flags:
 #### Stream (async):
 
 ```js
-const zopfli = require('node-zopfli-es')
+import zopfli from 'node-zopfli-es'
+
 fs.createReadStream('file.js')
   .pipe(zopfli.createGzip(options))
   .pipe(fs.createWriteStream('file.js.gz'))
@@ -91,8 +92,9 @@ new Zopfli('gzip', options)
 #### Buffer (async):
 
 ```js
-const zopfli = require('node-zopfli-es')
-const input = new Buffer('I want to be compressed')
+import zopfli from 'node-zopfli-es'
+
+const input = Buffer.from('I want to be compressed')
 zopfli.deflate(input, options, function (err, deflated) {})
 zopfli.zlib(input, options, function (err, zlibed) {})
 zopfli.gzip(input, options, function (err, gziped) {})
@@ -101,8 +103,9 @@ zopfli.gzip(input, options, function (err, gziped) {})
 #### Buffer (sync):
 
 ```js
-const zopfli = require('node-zopfli-es')
-const input = new Buffer('I want to be compressed')
+import zopfli from 'node-zopfli-es'
+
+const input = Buffer.from('I want to be compressed')
 const deflated = zopfli.deflateSync(input, options)
 const zlibed = zopfli.zlibSync(input, options)
 const gziped = zopfli.gzipSync(input, options)
@@ -200,7 +203,8 @@ unless scripts are disabled (`--ignore-scripts`).
 ## Tests
 
 [@magic/test](https://github.com/magic/test) is used. `npm test` runs the suite
-with coverage (lib + bin are included in the coverage table).
+with coverage over `lib` (the CLIs are exercised by the suite, but they run
+as child processes and are not part of the coverage table).
 
 ```shell
 npm test

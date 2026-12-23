@@ -76,6 +76,7 @@
       ],
       "cflags": [
         "-Wall",
+        "-Wno-unused-function",
         "-O3"
       ],
       "xcode_settings": {

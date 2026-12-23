@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "rootDir": ".",
-    "outDir": "types",
+    "noEmit": true,
     "allowJs": true,
     "checkJs": true,
     "strict": true,

@@ -39,14 +39,15 @@
     "bin",
     "lib",
     "src",
-    "zopfli",
+    "zopfli/src",
+    "zopfli/COPYING",
     "binding.gyp"
   ],
   "type": "module",
   "main": "lib/zopfli.js",
   "scripts": {
     "start": "npm test",
-    "build": "tsc && npm run format",
+    "build": "node-gyp rebuild",
     "lint": "lint",
     "test": "t -i lib",
     "format": "f -w -e zopfli",
@@ -69,10 +70,7 @@
     "typescript": "npm:@typescript/typescript6"
   },
   "engines": {
-    "node": ">=8.11.2"
-  },
-  "allowScripts": {
-    "canvas@3.2.3": true
+    "node": "^18.0.0 || ^20.0.0 || >=21.0.0"
   },
   "gypfile": true
 }

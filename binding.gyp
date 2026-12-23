@@ -21,7 +21,7 @@
           }
         },
         'Release': {
-          'cflags': ['-O2', '-W', '-Wall', '-Wextra', '-ansi'],
+          'cflags': ['-O2', '-Wall', '-Wextra'],
           'msvs_settings': {
             'VCCLCompilerTool': {
               'AdditionalOptions': ['/Zc:inline', '/MP'],

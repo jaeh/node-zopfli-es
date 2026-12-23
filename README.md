@@ -3,14 +3,14 @@
 ---
 
 [![NPM version][npm-image]][npm-url]
-[![Linux Build Status][travis-image]][travis-url]
-[![Windows Build Status][appveyor-image]][appveyor-url]
-[![Coverage Status][coveralls-image]][coveralls-url]
+[![CI][ci-image]][ci-url]
 
 Node.js bindings for [Zopfli](https://en.wikipedia.org/wiki/Zopfli) compression library.
 Compress gzip files 5% better compared to gzip.
 
 It is considerably slower than gzip (~100x) so you may want to use it only for static content and cached resources.
+
+Requires Node.js `^18 || ^20 || >=21` (the N-API addon is ABI-stable across Node versions).
 
 ## Prerequisites for building
 
@@ -51,6 +51,9 @@ Flags:
 --verbose, -v      verbose output
 --verbose_more     verbose output including every iteration cost
 ```
+
+The format flags (`--deflate`, `--zlib`, `--gzip`) are mutually exclusive;
+combining them is an error. Default: gzip.
 
 Multiple files can be given in one invocation: `zopfli a.txt b.txt`.
 
@@ -121,6 +124,10 @@ If options is a function and callback is not, options are set to `{}` and callba
 
 If no callback is provided, it returns an A+ Promise.
 
+Note: if `input` is missing or falsy, the functions **return** an `Error` object
+(synchronously) instead of throwing or rejecting — check the return value if
+you pass user input.
+
 ##### aliases
 
 `deflate`, `zlib` and `gzip` methods are aliases on `compress` without `format` argument.
@@ -185,6 +192,11 @@ cd node-zopfli-es
 npm install
 ```
 
+`npm install` compiles the addon via node-gyp (triggered by `binding.gyp`).
+The published tarball also contains a prebuilt `lib/binding/zopfli.node` from
+the maintainer's machine; on install, node-gyp rebuilds it for your platform
+unless scripts are disabled (`--ignore-scripts`).
+
 ## Tests
 
 [@magic/test](https://github.com/magic/test) is used. `npm test` runs the suite
@@ -224,9 +236,5 @@ npm install @types/node-zopfli-es
 
 [npm-image]: https://img.shields.io/npm/v/node-zopfli-es.svg
 [npm-url]: https://www.npmjs.com/package/node-zopfli-es
-[travis-image]: https://img.shields.io/travis/jaeh/node-zopfli-es/master.svg?label=Linux%20build
-[travis-url]: https://travis-ci.org/jaeh/node-zopfli-es
-[appveyor-image]: https://img.shields.io/appveyor/ci/jaeh/node-zopfli-es/master.svg?label=Windows%20build
-[appveyor-url]: https://ci.appveyor.com/project/jaeh/node-zopfli-es/branch/master
-[coveralls-image]: https://coveralls.io/repos/github/jaeh/node-zopfli-es/badge.svg?branch=master
-[coveralls-url]: https://coveralls.io/r/jaeh/node-zopfli-es?branch=master
+[ci-image]: https://github.com/jaeh/node-zopfli-es/actions/workflows/ci.yml/badge.svg
+[ci-url]: https://github.com/jaeh/node-zopfli-es/actions/workflows/ci.yml

@@ -39,12 +39,14 @@
     "bin",
     "lib",
     "src",
+    "types",
     "zopfli/src",
     "zopfli/COPYING",
     "binding.gyp"
   ],
   "type": "module",
   "main": "lib/zopfli.js",
+  "types": "./types/zopfli.d.ts",
   "scripts": {
     "start": "npm test",
     "build": "node-gyp rebuild",
@@ -52,6 +54,8 @@
     "test": "t -i lib",
     "format": "f -w -e zopfli",
     "format:check": "f -e zopfli",
+    "types": "tsc -p tsconfig.types.json && node scripts/gen-types.mjs",
+    "prepublishOnly": "npm run types && npm test",
     "update:zopfli": "cd zopfli && git pull origin master && cd ..",
     "tsc": "tsc --noEmit",
     "tsc:test": "tsc --noEmit -p tsconfig.test.json",

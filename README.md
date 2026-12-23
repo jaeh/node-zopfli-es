@@ -230,13 +230,16 @@ npm run format:check
 
 ## Typescript
 
-Someone pushed the type definitions to DefinitelyTyped:
+Type definitions are bundled with the package, generated from the JSDoc
+annotations in `lib/` (`npm run types`, run automatically on publish). No
+`@types` package needed — the old `@types/node-zopfli-es` on DefinitelyTyped
+is no longer required (and was missing `pngcompress` and string inputs).
 
-```bash
-npm install @types/node-zopfli-es
+```ts
+import Zopfli from 'node-zopfli-es'
+
+const gz: Buffer | null = await Zopfli.gzip('data', { numiterations: 10 })
 ```
-
-[Typescript definitions](https://www.npmjs.com/package/@types/node-zopfli-es)
 
 [npm-image]: https://img.shields.io/npm/v/node-zopfli-es.svg
 [npm-url]: https://www.npmjs.com/package/node-zopfli-es

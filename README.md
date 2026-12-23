@@ -30,10 +30,9 @@ npm install -g node-zopfli-es
 ```
 
 Prebuilt N-API binaries ship for linux x64 (glibc + musl), linux arm64
-(glibc), macOS arm64 and Windows x64 — on those platforms no compiler is
-needed, even with `--ignore-scripts`. macOS x64 is best effort; if its
-prebuild is unavailable it falls back to a source build like other
-unsupported platforms, which compile via node-gyp on install (see build
+(glibc) and Windows x64 — on those platforms no compiler is needed, even
+with `--ignore-scripts`. macOS is not prebuilt; it falls back to a source
+build via node-gyp on install like other unsupported platforms (see build
 prerequisites below).
 
 ## Usage examples

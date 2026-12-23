@@ -13,6 +13,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # No macOS prebuilds: mac runners are unavailable and jobs hang
+        # waiting for them. macOS users fall back to a source build on
+        # install via node-gyp.
         include:
           - name: linux-x64
             os: ubuntu-latest
@@ -22,19 +25,10 @@ jobs:
             os: ubuntu-latest
             container: node:24-alpine
             alpine: true
-          - name: darwin-arm64
-            os: macos-latest
-          # Best effort: Intel mac runners are scarce; if this runner is
-          # unavailable the job is skipped and darwin-x64 users fall back to
-          # a source build on install.
-          - name: darwin-x64
-            os: macos-13
-            best-effort: true
           - name: win32-x64
             os: windows-latest
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
-    continue-on-error: ${{ matrix.best-effort == true }}
     steps:
       - name: install build tools (alpine)
         if: matrix.alpine

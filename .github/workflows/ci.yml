@@ -25,7 +25,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # macOS is excluded: mac runners are unavailable and jobs hang
+        # waiting for them. macOS users build from source on install.
+        os: [ubuntu-latest]
         # Node 20 is EOL and unsupported: node-gyp 13 -> undici 8 needs
         # zlib.createZstdDecompress (Node >= 22.15); engines floor is 22.22.2.
         node: ['22', '24', '26']

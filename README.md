@@ -29,10 +29,12 @@ or if you want the CLIs globally
 npm install -g node-zopfli-es
 ```
 
-Prebuilt N-API binaries ship for linux (x64/arm64, glibc + musl), macOS
-(x64/arm64) and Windows (x64) — on those platforms no compiler is needed,
-even with `--ignore-scripts`. Other platforms compile from source on
-install via node-gyp (see build prerequisites below).
+Prebuilt N-API binaries ship for linux x64 (glibc + musl), linux arm64
+(glibc), macOS arm64 and Windows x64 — on those platforms no compiler is
+needed, even with `--ignore-scripts`. macOS x64 is best effort; if its
+prebuild is unavailable it falls back to a source build like other
+unsupported platforms, which compile via node-gyp on install (see build
+prerequisites below).
 
 ## Usage examples
 
@@ -81,6 +83,8 @@ Flags:
 #### Stream (async):
 
 ```js
+import fs from 'fs'
+
 import zopfli from 'node-zopfli-es'
 
 fs.createReadStream('file.js')
@@ -224,13 +228,14 @@ npx t -p
 
 ## Formatting
 
-[@magic/test](https://github.com/magic/test) also includes prettier:
+[@magic/format](https://github.com/magic/format) wraps
+[oxfmt](https://github.com/oxc-project/oxfmt):
 
 ```shell
-# equal to: prettier --write
+# format files in place
 npm run format
 
-# equal to: prettier --list-different
+# list files that need formatting (exit 1 if any)
 npm run format:check
 ```
 

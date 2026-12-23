@@ -1,0 +1,88 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  prebuild:
+    name: prebuild (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x64
+            os: ubuntu-latest
+          - name: linux-arm64
+            os: ubuntu-24.04-arm
+          - name: linux-x64-musl
+            os: ubuntu-latest
+            container: node:22-alpine
+            alpine: true
+          - name: darwin-arm64
+            os: macos-latest
+          # Best effort: Intel mac runners are scarce; if this runner is
+          # unavailable the job is skipped and darwin-x64 users fall back to
+          # a source build on install.
+          - name: darwin-x64
+            os: macos-13
+            best-effort: true
+          - name: win32-x64
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    continue-on-error: ${{ matrix.best-effort == true }}
+    steps:
+      - name: install build tools (alpine)
+        if: matrix.alpine
+        run: apk add --no-cache python3 make g++ git
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: setup node
+        if: ${{ !matrix.alpine }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: prebuildify
+        run: npx prebuildify --napi --strip ${{ matrix.alpine && '--tag-libc=musl' || '' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prebuilds-${{ matrix.name }}
+          path: prebuilds/
+
+  publish:
+    name: publish
+    needs: prebuild
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing (OIDC) + provenance
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          # Node 24 ships npm >= 11.5, required for trusted publishing.
+          node-version: 24
+      - name: verify tag matches package version
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "$TAG" != "$VERSION" ]; then
+            echo "tag v$TAG does not match package version $VERSION" >&2
+            exit 1
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: prebuilds-*
+          path: prebuilds
+          merge-multiple: true
+      - name: publish
+        # prepublishOnly regenerates types and runs the test suite first.
+        run: npm ci && npm publish --provenance

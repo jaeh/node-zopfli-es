@@ -20,7 +20,7 @@ jobs:
             os: ubuntu-24.04-arm
           - name: linux-x64-musl
             os: ubuntu-latest
-            container: node:22-alpine
+            container: node:24-alpine
             alpine: true
           - name: darwin-arm64
             os: macos-latest
@@ -46,7 +46,7 @@ jobs:
         if: ${{ !matrix.alpine }}
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - run: npm ci
       - name: prebuildify
         run: npx prebuildify --napi --strip ${{ matrix.alpine && '--tag-libc=musl' || '' }}

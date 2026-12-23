@@ -10,7 +10,7 @@ Compress gzip files 5% better compared to gzip.
 
 It is considerably slower than gzip (~100x) so you may want to use it only for static content and cached resources.
 
-Requires Node.js `^18 || ^20 || >=21` (the N-API addon is ABI-stable across Node versions).
+Requires Node.js `>=22.22.2`, matching the node-gyp 13 toolchain used when building from source. Prebuilt N-API binaries are ABI-stable across Node versions.
 
 ## Prerequisites for building
 

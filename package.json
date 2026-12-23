@@ -57,15 +57,15 @@
     "check": "npm run tsc && npm run tsc:test && npm run lint"
   },
   "dependencies": {
-    "@magic/cli": "0.0.56",
+    "@magic/cli": "0.0.57",
     "node-addon-api": "8.9.2",
-    "node-gyp": "13.1.0"
+    "node-gyp": "13.2.0"
   },
   "devDependencies": {
-    "@magic/format": "0.0.83",
-    "@magic/lint": "0.0.7",
-    "@magic/test": "0.3.63",
-    "globals": "17.14.0",
+    "@magic/format": "0.0.87",
+    "@magic/lint": "0.0.10",
+    "@magic/test": "0.3.71",
+    "globals": "17.15.1",
     "typescript": "npm:@typescript/typescript6"
   },
   "engines": {

@@ -1,4 +1,5 @@
 #include <napi.h>
+#include "options.h"
 #include "zopfli.h"
 #include "zopfli-binding.h"
 #include "png/zopflipng.h"
@@ -159,79 +160,42 @@ inline bool ParseArgs(const Napi::CallbackInfo& info, ZopfliFormat& format, Zopf
   if(info.Length() >= 3 && info[2].IsObject()) {
     Napi::Object options = info[2].As<Napi::Object>();
 
-    if (!options.IsEmpty()) {
-      Napi::String option_name;
+    const bool empty = options.IsEmpty();
+    // IsEmpty can leave a pending exception (throwing Proxy trap)
+    if (env.IsExceptionPending()) return false;
 
+    if (!empty) {
       // Whether to print output
-      option_name = Napi::String::New(env, "verbose");
-      if (options.Has(option_name)) {
-        Napi::Value option_value = options.Get(option_name);
-        if (env.IsExceptionPending()) return false;
-        zopfli_options.verbose = option_value.As<Napi::Boolean>().Value();
-        if (env.IsExceptionPending()) return false;
-      }
+      if (!opts::GetBool(options, "verbose", zopfli_options.verbose)) return false;
 
       // Whether to print more detailed output
-      option_name = Napi::String::New(env, "verbose_more");
-      if (options.Has(option_name)) {
-        Napi::Value option_value = options.Get(option_name);
-        if (env.IsExceptionPending()) return false;
-        zopfli_options.verbose_more = option_value.As<Napi::Boolean>().Value();
-        if (env.IsExceptionPending()) return false;
-      }
+      if (!opts::GetBool(options, "verbose_more", zopfli_options.verbose_more)) return false;
 
       /*
       Maximum amount of times to rerun forward and backward pass to optimize LZ77
       compression cost. Good values: 10, 15 for small files, 5 for files over
       several MB in size or it will be too slow.
       */
-      option_name = Napi::String::New(env, "numiterations");
-      if (options.Has(option_name)) {
-        Napi::Value option_value = options.Get(option_name);
-        if (env.IsExceptionPending()) return false;
-        zopfli_options.numiterations = option_value.As<Napi::Number>().Int32Value();
-        if (env.IsExceptionPending()) return false;
-      }
+      if (!opts::GetInt(options, "numiterations", zopfli_options.numiterations)) return false;
 
       /*
-      If true, chooses the optimal block split points only after doing the iterative
-      LZ77 compression. If false, chooses the block split points first, then does
-      iterative LZ77 on each individual block. Depending on the file, either first
-      or last gives the best compression. Default: false (0).
+      If true, splits the data in multiple deflate blocks with optimal choice
+      for the block boundaries. Block splitting gives better compression.
       */
-      option_name = Napi::String::New(env, "blocksplitting");
-      if (options.Has(option_name)) {
-        Napi::Value option_value = options.Get(option_name);
-        if (env.IsExceptionPending()) return false;
-        zopfli_options.blocksplitting = option_value.As<Napi::Boolean>().Value();
-        if (env.IsExceptionPending()) return false;
-      }
+      if (!opts::GetBool(options, "blocksplitting", zopfli_options.blocksplitting)) return false;
 
       /*
-      If true, chooses the optimal block split points only after doing the iterative
-      LZ77 compression. If false, chooses the block split points first, then does
-      iterative LZ77 on each individual block. Depending on the file, either first
-      or last gives the best compression. Default: false (0).
+      No longer used by zopfli, kept for backwards compatibility.
       */
-      option_name = Napi::String::New(env, "blocksplittinglast");
-      if (options.Has(option_name)) {
-        Napi::Value option_value = options.Get(option_name);
-        if (env.IsExceptionPending()) return false;
-        zopfli_options.blocksplittinglast = option_value.As<Napi::Boolean>().Value();
-        if (env.IsExceptionPending()) return false;
-      }
+      if (!opts::GetBool(options, "blocksplittinglast", zopfli_options.blocksplittinglast))
+        return false;
 
       /*
       Maximum amount of blocks to split into (0 for unlimited, but this can give
       extreme results that hurt compression on some files). Default value: 15.
       */
-      option_name = Napi::String::New(env, "blocksplittingmax");
-      if (options.Has(option_name)) {
-        Napi::Value option_value = options.Get(option_name);
-        if (env.IsExceptionPending()) return false;
-        zopfli_options.blocksplittingmax = option_value.As<Napi::Number>().Uint32Value();
-        if (env.IsExceptionPending()) return false;
-      }
+      if (!opts::GetInt(options, "blocksplittingmax", zopfli_options.blocksplittingmax))
+        return false;
     }
   } else {
     Napi::TypeError::New(env, "Third argument must be an object").ThrowAsJavaScriptException();
@@ -267,7 +231,7 @@ class CompressWorker : public Napi::AsyncWorker {
   // should go on `this`.
   void Execute() override {
     ZopfliCompressFixedVerbose(&zopfli_options, format, (const unsigned char*)input.data(),
-                               input.size(), (unsigned char**)&resultdata, &resultsize);
+                               input.size(), &resultdata, &resultsize);
   }
 
   // Executed when the async work is complete
@@ -278,8 +242,7 @@ class CompressWorker : public Napi::AsyncWorker {
     // resultdata is owned by the allocation ZopfliCompress made; the buffer
     // finalizer frees it once the JS side no longer references it.
     Napi::Buffer<unsigned char> result =
-        Napi::Buffer<unsigned char>::New(Env(), (unsigned char*)resultdata, resultsize,
-                                         FreeCompressResult);
+        Napi::Buffer<unsigned char>::New(Env(), resultdata, resultsize, FreeCompressResult);
     resultdata = 0;
     Callback().MakeCallback(Receiver().Value(), {Env().Null(), result});
   }
@@ -288,7 +251,7 @@ class CompressWorker : public Napi::AsyncWorker {
   ZopfliFormat format;
   ZopfliOptions zopfli_options;
   std::string input;
-  char* resultdata;
+  unsigned char* resultdata;
   size_t resultsize;
 };
 

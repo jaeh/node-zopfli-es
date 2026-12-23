@@ -59,4 +59,35 @@ export default [
     },
     expect: is.error,
   },
+  {
+    // Exact repro from github issue #8: a throwing Proxy get trap on the
+    // options object must reject the promise, not SIGABRT the process.
+    info: 'throwing Proxy options reject the promise (issue #8 repro)',
+    fn: async () => {
+      const options = new Proxy(
+        {},
+        {
+          has: (_t, k) => k === 'verbose',
+          get: (_t, k) => {
+            if (k === 'verbose') {
+              throw new Error('boom')
+            }
+            return undefined
+          },
+        },
+      )
+      try {
+        await zopfli.gzip(
+          fixture,
+          /** @type {import('../lib/zopfli.js').Options} */ (
+            /** @type {unknown} */ (options)
+          ),
+        )
+        return null
+      } catch (e) {
+        return e
+      }
+    },
+    expect: is.error,
+  },
 ]

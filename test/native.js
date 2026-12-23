@@ -37,6 +37,38 @@ const message = match => /** @param {unknown} e */ e =>
 /** @param {unknown} code */
 const isNonZeroCode = code => typeof code === 'number' && code !== 0
 
+/**
+ * Options object whose `get` trap throws for the given key (and whose `has`
+ * trap reports it). Simulates hostile option objects; the native layer must
+ * surface the exception as a catchable JS error, never abort the process
+ * (github issue #8 — a native FATAL abort would take the test runner down).
+ * @param {string} key
+ */
+const getThrowsProxy = key =>
+  new Proxy(
+    {},
+    {
+      has: (_t, k) => k === key,
+      get: (_t, k) => {
+        if (k === key) {
+          throw new Error('proxy-get-boom')
+        }
+        return undefined
+      },
+    },
+  )
+
+/** Options object whose `has` trap always throws. */
+const hasThrowsProxy = new Proxy(
+  {},
+  {
+    has: () => {
+      throw new Error('proxy-has-boom')
+    },
+    get: () => undefined,
+  },
+)
+
 export default [
   // deflate argument validation
   {
@@ -143,6 +175,44 @@ export default [
       throws(() => native.pngcompress('in.png', 'out.png', { block_split_strategy: 'bogus' })),
     expect: message("Wrong value for option 'block_split_strategy'"),
     info: 'pngcompress rejects unknown block_split_strategy value',
+  },
+  // Throwing Proxy option traps must stay catchable (issue #8 regression).
+  // If any of these aborts natively, the whole test run crashes with SIGABRT.
+  {
+    fn: () => throws(() => native.deflateSync(buf, 'gzip', getThrowsProxy('verbose'))),
+    expect: message('proxy-get-boom'),
+    info: 'deflateSync surfaces a throwing options get trap',
+  },
+  {
+    fn: () => throws(() => native.deflateSync(buf, 'gzip', getThrowsProxy('numiterations'))),
+    expect: message('proxy-get-boom'),
+    info: 'deflateSync surfaces a throwing get trap for a number option',
+  },
+  {
+    fn: () => throws(() => native.deflateSync(buf, 'gzip', hasThrowsProxy)),
+    expect: message('proxy-has-boom'),
+    info: 'deflateSync surfaces a throwing options has trap',
+  },
+  {
+    fn: () => throws(() => native.deflate(buf, 'gzip', getThrowsProxy('verbose'), () => {})),
+    expect: message('proxy-get-boom'),
+    info: 'deflate (async) surfaces a throwing options get trap',
+  },
+  {
+    fn: () => throws(() => native.pngcompress(png, '/tmp/zopfli-proxy.png', getThrowsProxy('lossy_transparent'))),
+    expect: message('proxy-get-boom'),
+    info: 'pngcompress surfaces a throwing options get trap',
+  },
+  {
+    fn: () =>
+      throws(() => native.pngcompress(png, '/tmp/zopfli-proxy.png', getThrowsProxy('filter_strategies'))),
+    expect: message('proxy-get-boom'),
+    info: 'pngcompress surfaces a throwing get trap for filter_strategies',
+  },
+  {
+    fn: () => throws(() => native.pngcompress(png, '/tmp/zopfli-proxy.png', hasThrowsProxy)),
+    expect: message('proxy-has-boom'),
+    info: 'pngcompress surfaces a throwing options has trap',
   },
   // A valid block_split_strategy must not throw (the native parser used to be broken)
   {

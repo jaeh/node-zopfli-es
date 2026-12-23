@@ -29,6 +29,11 @@ or if you want the CLIs globally
 npm install -g node-zopfli-es
 ```
 
+Prebuilt N-API binaries ship for linux (x64/arm64, glibc + musl), macOS
+(x64/arm64) and Windows (x64) — on those platforms no compiler is needed,
+even with `--ignore-scripts`. Other platforms compile from source on
+install via node-gyp (see build prerequisites below).
+
 ## Usage examples
 
 ### Binary (from command line)
@@ -195,10 +200,11 @@ cd node-zopfli-es
 npm install
 ```
 
-`npm install` compiles the addon via node-gyp (triggered by `binding.gyp`).
-The published tarball also contains a prebuilt `lib/binding/zopfli.node` from
-the maintainer's machine; on install, node-gyp rebuilds it for your platform
-unless scripts are disabled (`--ignore-scripts`).
+`npm install` loads a bundled prebuild when one matches your platform, and
+otherwise compiles the addon via node-gyp (triggered by `binding.gyp`).
+Releases are cut by tagging `v*`: the release workflow builds the prebuilds
+for all supported platforms and publishes to npm with provenance (trusted
+publishing must be enabled once for this package on npmjs.com).
 
 ## Tests
 

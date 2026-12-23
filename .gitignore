@@ -5,3 +5,4 @@ npm-debug.log
 /coverage
 ./test/fixtures/test.css.gz
 .nyc_output
+/prebuilds

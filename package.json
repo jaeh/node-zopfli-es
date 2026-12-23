@@ -38,8 +38,10 @@
   "files": [
     "bin",
     "lib",
+    "!lib/binding/zopfli.node",
     "src",
     "types",
+    "prebuilds",
     "zopfli/src",
     "zopfli/COPYING",
     "binding.gyp"
@@ -48,6 +50,7 @@
   "main": "lib/zopfli.js",
   "types": "./types/zopfli.d.ts",
   "scripts": {
+    "install": "node-gyp-build",
     "start": "npm test",
     "build": "node-gyp rebuild",
     "lint": "lint",
@@ -64,13 +67,15 @@
   "dependencies": {
     "@magic/cli": "0.0.57",
     "node-addon-api": "8.9.2",
-    "node-gyp": "13.2.0"
+    "node-gyp": "13.2.0",
+    "node-gyp-build": "^4.8.4"
   },
   "devDependencies": {
     "@magic/format": "0.0.87",
     "@magic/lint": "0.0.10",
     "@magic/test": "0.3.71",
     "globals": "17.15.1",
+    "prebuildify": "^6.0.1",
     "typescript": "npm:@typescript/typescript6"
   },
   "engines": {

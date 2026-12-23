@@ -79,7 +79,7 @@
     "typescript": "npm:@typescript/typescript6"
   },
   "engines": {
-    "node": "^18.0.0 || ^20.0.0 || >=21.0.0"
+    "node": ">=22.22.2"
   },
   "gypfile": true
 }

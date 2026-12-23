@@ -4,7 +4,10 @@ import fs from 'fs'
 
 import { cli } from '@magic/cli'
 
+import { positionalArgs } from '../lib/cli.js'
 import zopfli from '../lib/zopfli.js'
+
+const { version } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 
 /**
  * Flags that consume a value (cannot be treated as boolean).
@@ -12,23 +15,7 @@ import zopfli from '../lib/zopfli.js'
  */
 const VALUE_FLAGS = new Set(['-i', '--iterations', '-l', '--iterations_large'])
 
-/**
- * Extract positional (non-flag) arguments from process.argv.
- * Skips the value following a value-accepting flag.
- */
-const positional = (() => {
-  const slice = process.argv.slice(2)
-  const out = []
-  for (let i = 0; i < slice.length; i++) {
-    const arg = slice[i]
-    if (VALUE_FLAGS.has(arg)) {
-      i++ // skip the value
-    } else if (!arg.startsWith('-')) {
-      out.push(arg)
-    }
-  }
-  return out
-})()
+const positional = positionalArgs(VALUE_FLAGS, process.argv.slice(2))
 
 const parsed = cli({
   options: [
@@ -44,7 +31,7 @@ const parsed = cli({
   single: ['--iterations', '--iterations_large'],
   pureArgv: true,
   help: {
-    name: `node-zopfli-es v${process.env.npm_package_version || '1.0.0'} - zopflipng`,
+    name: `node-zopfli-es v${version} - zopflipng`,
     text: 'Compress PNG images.',
     options: {
       '--lossy_transparent': 'allow altering hidden colors of fully transparent pixels',

@@ -203,7 +203,16 @@ export default [
     expect: true,
   },
   {
-    fn: tryCatch(() => zopfli.gzipSync(fixture, { verbose: null })),
+    // Deliberately invalid: the native layer must reject it, so bypass the
+    // typed Options surface here.
+    fn: tryCatch(() =>
+      zopfli.gzipSync(
+        fixture,
+        /** @type {import('../lib/zopfli.js').Options} */ (
+          /** @type {unknown} */ ({ verbose: null })
+        ),
+      ),
+    ),
     expect: is.error,
     info: 'null option value is rejected by the native layer',
   },

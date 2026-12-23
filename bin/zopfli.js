@@ -4,7 +4,10 @@ import fs from 'fs'
 
 import { cli } from '@magic/cli'
 
-import zopfli from '../lib/zopfli.js'
+import { positionalArgs } from '../lib/cli.js'
+import zopfli, { defaultOptions } from '../lib/zopfli.js'
+
+const { version } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 
 /**
  * Flags that consume a value (cannot be treated as boolean).
@@ -12,23 +15,7 @@ import zopfli from '../lib/zopfli.js'
  */
 const VALUE_FLAGS = new Set(['-i', '--iterations', '--iter', '--iters', '-e', '--ext'])
 
-/**
- * Extract positional (non-flag) arguments from process.argv.
- * Skips the value following a value-accepting flag.
- */
-const files = (() => {
-  const slice = process.argv.slice(2)
-  const out = []
-  for (let i = 0; i < slice.length; i++) {
-    const arg = slice[i]
-    if (VALUE_FLAGS.has(arg)) {
-      i++ // skip the value
-    } else if (!arg.startsWith('-')) {
-      out.push(arg)
-    }
-  }
-  return out
-})()
+const files = positionalArgs(VALUE_FLAGS, process.argv.slice(2))
 
 const parsed = cli({
   options: [
@@ -46,7 +33,7 @@ const parsed = cli({
   single: ['--iterations', '--ext'],
   pureArgv: true,
   help: {
-    name: `node-zopfli-es v${process.env.npm_package_version || '1.0.0'} - zopfli`,
+    name: `node-zopfli-es v${version} - zopfli`,
     text: 'Compress gzip files 5% better than gzip.',
     options: {
       '--deflate': 'raw deflate (without container)',
@@ -61,13 +48,29 @@ const parsed = cli({
   },
 })
 
+// The format flags are mutually exclusive; combining them is an error
+// (previously the last one silently won).
+/** @type {string[]} */
+const formatFlags = []
+if (parsed.args.deflate) {
+  formatFlags.push('--deflate')
+}
+if (parsed.args.zlib) {
+  formatFlags.push('--zlib')
+}
+if (parsed.args.gzip) {
+  formatFlags.push('--gzip')
+}
+if (formatFlags.length > 1) {
+  console.error(`Format flags are mutually exclusive, got: ${formatFlags.join(', ')}`)
+  process.exit(1)
+}
+
 const options = {
+  ...defaultOptions,
   verbose: !!parsed.args.verbose,
   verbose_more: !!parsed.args.verboseMore,
   numiterations: Number(parsed.args.iterations) || 15,
-  blocksplitting: true,
-  blocksplittinglast: false,
-  blocksplittingmax: 15,
 }
 
 let method = zopfli.createGzip

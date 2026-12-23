@@ -58,13 +58,13 @@ export default [
     before: () => () => fs.rmrf(`${fixture}.verbose`),
     info: 'verbose flag works',
   },
-  // Test that the version falls back to 1.0.0 when npm_package_version is unset
-  // (npm sets it in the environment when running via npm scripts)
+  // The version is read from package.json, so it works regardless of
+  // whether npm_package_version is set in the environment
   {
     fn: tryCatch(() => exec(`env -u npm_package_version ${binary} ${fixture} --ext versioned`), ''),
     expect: () => fs.exists(`${fixture}.versioned`),
     before: () => () => fs.rmrf(`${fixture}.versioned`),
-    info: 'version falls back when npm_package_version is unset',
+    info: 'works when npm_package_version is unset',
   },
   // Test that a non-numeric --iterations value falls back to the default
   {
@@ -195,15 +195,14 @@ export default [
     expect: is.error,
   },
   {
-    info: 'combined --deflate and --zlib flags: zlib wins',
-    fn: async () => {
+    info: 'combined --deflate and --zlib flags are rejected (format flags are exclusive)',
+    fn: tryCatch(async () => {
       const input = path.join(dir, 'both.txt')
-      const output = path.join(dir, 'both.txt.zlib')
       writeFileSync(input, 'both '.repeat(20))
       await exec(`${binary} ${input} --deflate --zlib --iterations 1`)
-      return zlib.inflateSync(readFileSync(output)).equals(Buffer.from('both '.repeat(20)))
-    },
-    expect: true,
+      return 'unexpected success'
+    }),
+    expect: is.error,
   },
   {
     info: '--gzip flag produces a valid gzip output file',

@@ -1,5 +1,5 @@
 build
-lib/binding
+lib/binding/*.node
 node_modules
 npm-debug.log
 /coverage
